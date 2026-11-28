@@ -1,9 +1,19 @@
-<resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
+<resources>
     <style name="Base.Theme.FreshCart" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/fc_forest</item>
+        <item name="colorSecondary">@color/fc_gold</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
     </style>
 
     <style name="Theme.FreshCart" parent="Base.Theme.FreshCart" />
+
+    <style name="Theme.FreshCart.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/fc_forest_deep</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_freshcart_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.FreshCart</item>
+    </style>
 </resources>

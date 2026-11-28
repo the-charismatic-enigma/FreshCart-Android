@@ -2,4 +2,11 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+    <color name="fc_forest">#123B2B</color>
+    <color name="fc_forest_deep">#0B2B1F</color>
+    <color name="fc_sage">#DFE8D9</color>
+    <color name="fc_ivory">#FAF8F0</color>
+    <color name="fc_gold">#E7AD57</color>
+    <color name="fc_ink">#1D2B22</color>
+    <color name="fc_muted">#68766B</color>
 </resources>

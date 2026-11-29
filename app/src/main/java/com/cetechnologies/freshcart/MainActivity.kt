@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(webView)
 
         if (savedInstanceState == null) {
-            webView.loadUrl("https://freshcart-web-xth9.onrender.com")
+            webView.loadUrl("https://freshcart-gateway.vidhukrishna3615.workers.dev")
         } else {
             webView.restoreState(savedInstanceState)
         }

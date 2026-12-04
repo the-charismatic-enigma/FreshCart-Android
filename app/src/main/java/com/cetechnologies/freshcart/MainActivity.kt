@@ -35,7 +35,7 @@ class MainActivity : AppCompatActivity() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var retryAttempts = 0
     private var retryScheduled = false
-    private var mainFrameHttpError = false
+    private var mainFrameFailed = false
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,7 +71,7 @@ class MainActivity : AppCompatActivity() {
         webView.webViewClient = object : WebViewClient() {
 
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                mainFrameHttpError = false
+                mainFrameFailed = false
                 showLoading("Connecting to your store…")
             }
 
@@ -83,7 +83,7 @@ class MainActivity : AppCompatActivity() {
                 if (request?.isForMainFrame == true && errorResponse != null &&
                     errorResponse.statusCode >= 500
                 ) {
-                    mainFrameHttpError = true
+                    mainFrameFailed = true
                     scheduleRetry("Warming up your store…")
                 }
             }
@@ -94,6 +94,7 @@ class MainActivity : AppCompatActivity() {
                 error: WebResourceError?
             ) {
                 if (request?.isForMainFrame == true) {
+                    mainFrameFailed = true
                     scheduleRetry("Reconnecting to FreshCart…")
                 }
             }
@@ -109,7 +110,7 @@ class MainActivity : AppCompatActivity() {
                     })();
                     """.trimIndent()
                 ) { result ->
-                    if (result == "true" || mainFrameHttpError) {
+                    if (result == "true" || mainFrameFailed) {
                         scheduleRetry("Getting FreshCart ready…")
                     } else {
                         retryAttempts = 0

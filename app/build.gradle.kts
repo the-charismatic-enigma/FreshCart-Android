@@ -2,7 +2,7 @@ plugins { alias(libs.plugins.android.application) }
 android {
  namespace="com.cetechnologies.freshcart"
  compileSdk { version=release(36) }
- defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=7; versionName="1.2.1"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner" }
+ defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=8; versionName="1.2.2"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner" }
  buildTypes { release { optimization { enable=true; packageScope=setOf("androidx.**","kotlin.**","kotlinx.**") } } }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_11; targetCompatibility=JavaVersion.VERSION_11 }
 }

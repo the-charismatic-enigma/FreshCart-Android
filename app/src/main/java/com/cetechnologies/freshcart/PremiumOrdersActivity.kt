@@ -44,7 +44,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
    if(code !in 200..299)throw IllegalStateException(if(code==401||code==403)"Your sign-in session expired. Sign in again on FreshCart." else "Unable to load orders. Please retry.")
    val parsed=JSONObject(raw);if(!parsed.optBoolean("success"))throw IllegalStateException("Unexpected order service response.")
    val list=parsed.optJSONArray("orders")?:JSONArray();runOnUiThread{orders=list;render()}
-  }catch(e:Exception){runOnUiThread{refresh.isEnabled=true;refresh.text="↻  Retry";body.removeAllViews();body.addView(card{addView(label("We couldn't load your orders",19f,forest,true));addView(label(e.message?:"Check your connection and retry.",12f,muted).apply{setPadding(0,dp(8),0,dp(12))});addView(button("Try again"){load()})})}}
+  }catch(e:Exception){runOnUiThread{refresh.isEnabled=true;refresh.text="↻  Retry";body.removeAllViews();body.addView(card{addView(label("We couldn't load your orders",19f,forest,true));addView(label(e.message?:"Check your connection and retry.",12f,muted).apply{setPadding(0,dp(8),0,dp(12))});addView(button("Try again"){load()})})}}}
  }
  private fun render(){
   refresh.isEnabled=true;refresh.text="↻  Refresh";body.removeAllViews()

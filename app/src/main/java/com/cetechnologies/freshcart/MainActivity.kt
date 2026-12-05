@@ -6,6 +6,8 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -31,6 +33,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
+    private var fallbackAttempted = false
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var loadTimeout: Runnable? = null
 
     inner class Bridge {
         @JavascriptInterface
@@ -74,11 +79,7 @@ class MainActivity : AppCompatActivity() {
             text = "Try again"
             isAllCaps = false
             visibility = View.GONE
-            setOnClickListener {
-                mainFrameFailed = false
-                showLoading()
-                webView.loadUrl(HOME_URL)
-            }
+            setOnClickListener { startHomeLoad() }
         }
 
         statusPanel = LinearLayout(this).apply {
@@ -120,6 +121,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    cancelLoadTimeout()
                     if (!mainFrameFailed) hideStatusPanel()
                     view?.evaluateJavascript(
                         """(function(){
@@ -156,7 +158,9 @@ class MainActivity : AppCompatActivity() {
                     super.onReceivedError(view, request, error)
                     if (request?.isForMainFrame == true) {
                         mainFrameFailed = true
-                        showConnectionError()
+                        cancelLoadTimeout()
+                        if (!fallbackAttempted) tryDirectWebsite()
+                        else showConnectionError()
                     }
                 }
 
@@ -168,7 +172,9 @@ class MainActivity : AppCompatActivity() {
                     super.onReceivedHttpError(view, request, errorResponse)
                     if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 500) {
                         mainFrameFailed = true
-                        showServerWait()
+                        cancelLoadTimeout()
+                        if (!fallbackAttempted) tryDirectWebsite()
+                        else showServerWait()
                     }
                 }
             }
@@ -192,11 +198,50 @@ class MainActivity : AppCompatActivity() {
                 WebSettings.LOAD_NO_CACHE
         }
 
+        startHomeLoad()
+    }
+
+    private fun startHomeLoad() {
+        fallbackAttempted = false
+        mainFrameFailed = false
+        showLoading()
         webView.loadUrl(HOME_URL)
+        armLoadTimeout(GATEWAY_TIMEOUT_MS)
+    }
+
+    private fun tryDirectWebsite() {
+        fallbackAttempted = true
+        mainFrameFailed = false
+        statusTitle.text = "Connecting directly"
+        statusMessage.text = "Trying the FreshCart website route…"
+        progress.visibility = View.VISIBLE
+        retryButton.visibility = View.GONE
+        statusPanel.visibility = View.VISIBLE
+        webView.loadUrl(DIRECT_WEBSITE_URL)
+        armLoadTimeout(DIRECT_TIMEOUT_MS)
+    }
+
+    private fun armLoadTimeout(delayMs: Long) {
+        cancelLoadTimeout()
+        val timeout = Runnable {
+            if (statusPanel.visibility != View.VISIBLE || mainFrameFailed) return@Runnable
+            if (!fallbackAttempted) {
+                tryDirectWebsite()
+            } else {
+                showConnectionError()
+            }
+        }
+        loadTimeout = timeout
+        mainHandler.postDelayed(timeout, delayMs)
+    }
+
+    private fun cancelLoadTimeout() {
+        loadTimeout?.let(mainHandler::removeCallbacks)
+        loadTimeout = null
     }
 
     private fun showLoading() {
-        statusTitle.text = "Opening FreshCart"
+        statusTitle.text = if (fallbackAttempted) "Opening FreshCart directly" else "Opening FreshCart"
         statusMessage.text = "Connecting to your store. This may take a moment."
         progress.visibility = View.VISIBLE
         retryButton.visibility = View.GONE
@@ -204,27 +249,35 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showServerWait() {
-        statusTitle.text = "Waking up FreshCart"
-        statusMessage.text = "The store is taking longer than usual to respond. Please try again."
+        statusTitle.text = "FreshCart is taking longer"
+        statusMessage.text = "The website did not respond. Check your connection and try again."
         progress.visibility = View.GONE
         retryButton.visibility = View.VISIBLE
         statusPanel.visibility = View.VISIBLE
     }
 
     private fun showConnectionError() {
-        statusTitle.text = "Connection interrupted"
-        statusMessage.text = "FreshCart could not connect. Check your internet connection and try again."
+        cancelLoadTimeout()
+        statusTitle.text = "Couldn't connect to FreshCart"
+        statusMessage.text = "Both connection routes failed. Check your internet and tap Try again."
         progress.visibility = View.GONE
         retryButton.visibility = View.VISIBLE
         statusPanel.visibility = View.VISIBLE
     }
 
     private fun hideStatusPanel() {
+        cancelLoadTimeout()
         statusPanel.visibility = View.GONE
     }
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        cancelLoadTimeout()
+        if (this::webView.isInitialized) webView.destroy()
+        super.onDestroy()
+    }
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
@@ -237,5 +290,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         private const val HOME_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev"
+        private const val DIRECT_WEBSITE_URL = "https://freshcart-web-xth9.onrender.com"
+        private const val GATEWAY_TIMEOUT_MS = 25_000L
+        private const val DIRECT_TIMEOUT_MS = 60_000L
     }
 }

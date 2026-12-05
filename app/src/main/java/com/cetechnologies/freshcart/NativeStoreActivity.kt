@@ -163,6 +163,7 @@ open class NativeStoreActivity : AppCompatActivity() {
         }
         body.addView(chipScroll)
         body.addView(section("THE COLLECTION","Fresh picks for you"))
+        val host=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         val searchBox=field("Search fruits, vegetables and greens",search)
         searchBox.addTextChangedListener(object:TextWatcher {
             override fun beforeTextChanged(s:CharSequence?,start:Int,count:Int,after:Int){}
@@ -170,7 +171,6 @@ open class NativeStoreActivity : AppCompatActivity() {
             override fun afterTextChanged(s:Editable?){}
         })
         body.addView(searchBox)
-        val host=LinearLayout(this).apply { orientation=LinearLayout.VERTICAL }
         body.addView(host)
         if(products.isEmpty()) host.addView(emptyCard("Preparing your fresh catalogue","The latest sample products are loading."))
         else renderProducts(host)

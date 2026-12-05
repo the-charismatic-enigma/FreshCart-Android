@@ -28,7 +28,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);token=intent.getStringExtra(EXTRA_TOKEN).orEmpty();if(token.isBlank()){finish();return};window.statusBarColor=forest;window.navigationBarColor=forest;build();load()}
  private fun build(){
   val root=col(cream).apply{clipChildren=true;clipToPadding=true};val header=col(forest).apply{setPadding(dp(20),dp(22),dp(20),dp(22));clipChildren=true;clipToPadding=true}
-  val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
+  val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;clipChildren=true;clipToPadding=true}
   row.addView(label("‹",34f,Color.WHITE,true).apply{setPadding(0,0,dp(15),0);setOnClickListener{finish()}})
   row.addView(col(forest).apply{addView(label("FRESHCART  /  ACCOUNT",9f,0xFFBFD0C0.toInt(),true));addView(label("My orders",27f,Color.WHITE,true))},LinearLayout.LayoutParams(0,-2,1f))
   refresh=button("↻  Refresh"){load()};row.addView(refresh);header.addView(row)

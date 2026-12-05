@@ -129,7 +129,7 @@ class MainActivity : AppCompatActivity() {
                             if(nav){
                                 var links=Array.from(nav.querySelectorAll('a'));
                                 var orderLinks=links.filter(function(link){
-                                    return (link.textContent||'').replace(/\\s+/g,' ').trim().toLowerCase()==='my orders';
+                                    return (link.textContent||'').replace(/\s+/g,' ').trim().toLowerCase()==='my orders';
                                 });
                                 var a=document.getElementById('ce-native-orders-link');
                                 if(!a){

@@ -34,7 +34,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
   refresh=button("↻  Refresh"){load()};row.addView(refresh);header.addView(row)
   header.addView(label("A clear view of every order, from placement to its latest demo update.",12f,0xFFDCE7DC.toInt()).apply{setPadding(0,dp(12),0,0)})
   root.addView(header)
-  val scroll=ScrollView(this).apply{fillViewport=true};body=col(cream).apply{setPadding(dp(17),dp(18),dp(17),dp(28))};scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
+  val scroll=ScrollView(this).apply{isFillViewport=true};body=col(cream).apply{setPadding(dp(17),dp(18),dp(17),dp(28))};scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
  private fun load(){
   refresh.isEnabled=false;refresh.text="Loading…";body.removeAllViews();body.addView(label("Loading your order history…",15f,forest,true))
@@ -71,7 +71,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
   val address=o.opt("delivery_address");if(address!=null&&address!=JSONObject.NULL){body.addView(label("DELIVERY ADDRESS",10f,muted,true).apply{setPadding(dp(3),dp(18),0,dp(9))});body.addView(card{addView(label(addressString(address),11f,forest))})}
   body.addView(button("Back to order history"){render()})
  }
- private fun timeline(status:String){
+ private fun LinearLayout.timeline(status:String){
   val key=status.lowercase(Locale.ROOT).replace("_","").replace("-","").replace(" ","")
   if(key=="cancelled"||key=="canceled"){addView(label("Order cancelled",15f,Color.rgb(160,60,60),true));addView(label("This saved demo status does not represent a real delivery.",11f,muted));return}
   val steps=listOf("placed" to "Order placed","confirmed" to "Order confirmed","preparing" to "Preparing order","dispatched" to "Dispatched (demo)","delivered" to "Marked delivered (demo)")

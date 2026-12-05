@@ -27,14 +27,14 @@ class PremiumOrdersActivity:AppCompatActivity(){
  private val forest=Color.rgb(17,57,42);private val leaf=Color.rgb(43,91,66);private val cream=Color.rgb(247,248,242);private val muted=Color.rgb(112,124,113);private val gold=Color.rgb(190,151,83)
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);token=intent.getStringExtra(EXTRA_TOKEN).orEmpty();if(token.isBlank()){finish();return};window.statusBarColor=forest;window.navigationBarColor=forest;build();load()}
  private fun build(){
-  val root=col(cream);val header=col(forest).apply{setPadding(dp(20),dp(22),dp(20),dp(22))}
+  val root=col(cream).apply{clipChildren=true;clipToPadding=true};val header=col(forest).apply{setPadding(dp(20),dp(22),dp(20),dp(22));clipChildren=true;clipToPadding=true}
   val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL}
   row.addView(label("‹",34f,Color.WHITE,true).apply{setPadding(0,0,dp(15),0);setOnClickListener{finish()}})
   row.addView(col(forest).apply{addView(label("FRESHCART  /  ACCOUNT",10f,0xFFBFD0C0.toInt(),true));addView(label("Your orders",28f,Color.WHITE,true))},LinearLayout.LayoutParams(0,-2,1f))
   refresh=button("↻  Refresh"){load()};row.addView(refresh);header.addView(row)
   header.addView(label("A clear view of every order, from placement to its latest demo update.",12f,0xFFDCE7DC.toInt()).apply{setPadding(0,dp(12),0,0)})
   root.addView(header)
-  val scroll=ScrollView(this).apply{isFillViewport=true};body=col(cream).apply{setPadding(dp(17),dp(18),dp(17),dp(28))};scroll.addView(body);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
+  val scroll=ScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipChildren=true;clipToPadding=true};body=col(cream).apply{setPadding(dp(17),dp(18),dp(17),dp(28));clipChildren=true;clipToPadding=true};scroll.addView(body,ScrollView.LayoutParams(-1,-2));root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
  private fun load(){
   refresh.isEnabled=false;refresh.text="Loading…";body.removeAllViews();body.addView(label("Loading your order history…",15f,forest,true))
@@ -82,9 +82,9 @@ class PremiumOrdersActivity:AppCompatActivity(){
  private fun stat(name:String,value:String)=card{addView(label(name,8f,muted,true));addView(label(value,22f,forest,true).apply{setPadding(0,dp(5),0,0)})}
  private fun pill(s:String):View{val g=group(s);val bg=when(g){"delivered"->0xFFE2F0E3.toInt();"cancelled"->0xFFFAE7E5.toInt();else->0xFFEBF2E7.toInt()};val ink=if(g=="cancelled")0xFFA33D3D.toInt() else leaf;return label(s.replace("_"," ").replaceFirstChar{it.uppercase()},9f,ink,true).apply{gravity=Gravity.CENTER;background=shape(bg,35);setPadding(dp(10),dp(7),dp(10),dp(7))}}
  private fun button(caption:String,action:()->Unit)=MaterialButton(this).apply{text=caption;textSize=10f;isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(leaf);cornerRadius=dp(22);setOnClickListener{action()}}
- private fun card(build:LinearLayout.()->Unit):MaterialCardView{val inside=col(Color.WHITE).apply{setPadding(dp(15),dp(15),dp(15),dp(15));build()};return MaterialCardView(this).apply{radius=dp(16).toFloat();cardElevation=dp(2).toFloat();setCardBackgroundColor(Color.WHITE);strokeWidth=dp(1);strokeColor=0xFFE5EAE2.toInt();addView(inside);layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)}}}
+ private fun card(build:LinearLayout.()->Unit):MaterialCardView{val inside=col(Color.WHITE).apply{setPadding(dp(15),dp(15),dp(15),dp(15));clipChildren=true;clipToPadding=true;build()};return MaterialCardView(this).apply{radius=dp(16).toFloat();cardElevation=dp(2).toFloat();setCardBackgroundColor(Color.WHITE);strokeWidth=dp(1);strokeColor=0xFFE5EAE2.toInt();addView(inside);layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)}}}
  private fun col(color:Int)=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(color)}
- private fun label(v:String,size:Float,color:Int,bold:Boolean=false)=TextView(this).apply{text=v;textSize=size;setTextColor(color);typeface=Typeface.create("sans-serif",if(bold)Typeface.BOLD else Typeface.NORMAL)}
+ private fun label(v:String,size:Float,color:Int,bold:Boolean=false)=TextView(this).apply{text=v;textSize=size;setTextColor(color);typeface=Typeface.create("sans-serif",if(bold)Typeface.BOLD else Typeface.NORMAL);maxWidth=(resources.displayMetrics.widthPixels-dp(76)).coerceAtLeast(dp(160));setHorizontallyScrolling(false);isSingleLine=false;breakStrategy=android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY;hyphenationFrequency=android.text.Layout.HYPHENATION_FREQUENCY_NORMAL;includeFontPadding=false}
  private fun divider()=View(this).apply{setBackgroundColor(0xFFE8ECE6.toInt());layoutParams=LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(8);bottomMargin=dp(8)}}
  private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
  private fun money(v:Double)=NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}.format(v)

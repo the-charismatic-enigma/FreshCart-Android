@@ -105,7 +105,7 @@ open class NativeStoreActivity : AppCompatActivity() {
         layoutParams=LinearLayout.LayoutParams(-1,-2).apply { topMargin=dp(4); bottomMargin=dp(5) }
     }
     private fun field(h:String,value:String="")=EditText(this).apply {
-        hint=h; setText(value); textSize=13f; singleLine=true; setTextColor(ink); setHintTextColor(muted)
+        hint=h; setText(value); textSize=13f; isSingleLine=true; setTextColor(ink); setHintTextColor(muted)
         setPadding(dp(14),dp(12),dp(14),dp(12)); background=shape(Color.WHITE,12)
         layoutParams=LinearLayout.LayoutParams(-1,-2).apply { bottomMargin=dp(9) }
     }
@@ -145,7 +145,7 @@ open class NativeStoreActivity : AppCompatActivity() {
             addView(label("A FRESHER WAY TO SHOP",10f,0xFFD8E5D8.toInt(),true))
             addView(label("Eat fresh.\nLive better.",31f,Color.WHITE,true).apply { setPadding(0,dp(10),0,dp(8)) })
             addView(label("Explore carefully selected fruits, vegetables and everyday greens.",13f,0xFFE4ECE3.toInt()))
-            addView(button("Explore fresh picks  →") { body.smoothScrollTo(0,dp(260)) }.apply {
+            addView(button("Explore fresh picks  →") { (body.parent as? ScrollView)?.smoothScrollTo(0,dp(260)) }.apply {
                 backgroundTintList=android.content.res.ColorStateList.valueOf(0xFFE7C78E.toInt()); setTextColor(forest)
             })
             addView(label("DEMO STORE · SAMPLE STOCK · NO REAL FULFILMENT",9f,0xFFC7D9C9.toInt(),true).apply { setPadding(0,dp(10),0,0) })

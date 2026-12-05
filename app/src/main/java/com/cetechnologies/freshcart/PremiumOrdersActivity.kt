@@ -34,7 +34,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
   refresh=button("↻  Refresh"){load()};row.addView(refresh);header.addView(row)
   header.addView(label("A clear view of every order, from placement to its latest demo update.",12f,0xFFDCE7DC.toInt()).apply{setPadding(0,dp(12),0,0)})
   root.addView(header)
-  val scroll=ScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipChildren=true;clipToPadding=true};body=col(cream).apply{setPadding(dp(17),dp(18),dp(17),dp(28));clipChildren=true;clipToPadding=true};scroll.addView(body,ScrollView.LayoutParams(-1,-2));root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
+  val scroll=ScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipChildren=true;clipToPadding=true};body=col(cream).apply{setPadding(dp(17),dp(18),dp(17),dp(28));clipChildren=true;clipToPadding=true};scroll.addView(body,-1,-2);root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
  }
  private fun load(){
   refresh.isEnabled=false;refresh.text="Loading…";body.removeAllViews();body.addView(label("Loading your order history…",15f,forest,true))

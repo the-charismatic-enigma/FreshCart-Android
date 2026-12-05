@@ -126,12 +126,22 @@ class MainActivity : AppCompatActivity() {
                             if(window.__ceNativeOrdersV1 || !document.querySelector('main'))return;
                             window.__ceNativeOrdersV1=true;
                             var nav=document.querySelector('.nav-links');
-                            if(nav&&!document.getElementById('ce-native-orders-link')){
-                                var a=document.createElement('a');
-                                a.id='ce-native-orders-link';
+                            if(nav){
+                                var links=Array.from(nav.querySelectorAll('a'));
+                                var orderLinks=links.filter(function(link){
+                                    return (link.textContent||'').replace(/\s+/g,' ').trim().toLowerCase()==='my orders';
+                                });
+                                var a=document.getElementById('ce-native-orders-link');
+                                if(!a){
+                                    a=orderLinks.shift()||document.createElement('a');
+                                    a.id='ce-native-orders-link';
+                                    a.href='#native-orders';
+                                    a.textContent='My Orders';
+                                    if(!a.parentElement)nav.appendChild(a);
+                                }
+                                orderLinks.forEach(function(link){if(link!==a)link.remove();});
                                 a.href='#native-orders';
                                 a.textContent='My Orders';
-                                nav.appendChild(a);
                             }
                             document.addEventListener('click',function(e){
                                 var a=e.target.closest('#ce-native-orders-link');

@@ -100,6 +100,7 @@ class MainActivity : AppCompatActivity() {
             }
 
             override fun onPageFinished(view: WebView?, url: String?) {
+                view?.let { installAddressNavigationGuard(it) }
                 view?.evaluateJavascript(
                     """
                     (function () {
@@ -129,6 +130,52 @@ class MainActivity : AppCompatActivity() {
                 webView.loadUrl(GATEWAY_URL)
             }
         }
+    }
+
+    private fun installAddressNavigationGuard(view: WebView) {
+        view.evaluateJavascript(
+            """
+            (function () {
+                if (window.__freshCartAddressNavGuardV2) return;
+                window.__freshCartAddressNavGuardV2 = true;
+
+                function syncNavigation() {
+                    const managerSelectors = ["#fc-account-v9", "#fc-account-v8"];
+                    const managerOpen = managerSelectors.some(function (selector) {
+                        const panel = document.querySelector(selector);
+                        return !!panel && !panel.hidden && panel.getAttribute("aria-hidden") !== "true";
+                    });
+                    const bodyOpen = !!document.body && document.body.classList.contains("fc-address-manager-open");
+                    const shouldHide = managerOpen || bodyOpen;
+
+                    document.querySelectorAll(".fc-app-bottom-nav").forEach(function (nav) {
+                        const owned = nav.getAttribute("data-ce-address-nav-hidden") === "1";
+                        if (shouldHide) {
+                            if (!owned) {
+                                nav.setAttribute("data-ce-address-nav-hidden", "1");
+                                nav.style.setProperty("display", "none", "important");
+                                nav.setAttribute("aria-hidden", "true");
+                            }
+                        } else if (owned) {
+                            nav.style.removeProperty("display");
+                            nav.removeAttribute("aria-hidden");
+                            nav.removeAttribute("data-ce-address-nav-hidden");
+                        }
+                    });
+                }
+
+                const observer = new MutationObserver(syncNavigation);
+                observer.observe(document.documentElement, {
+                    subtree: true,
+                    childList: true,
+                    attributes: true,
+                    attributeFilter: ["hidden", "class"]
+                });
+                syncNavigation();
+            })();
+            """.trimIndent(),
+            null
+        )
     }
 
     private fun createLoadingOverlay(): LinearLayout {

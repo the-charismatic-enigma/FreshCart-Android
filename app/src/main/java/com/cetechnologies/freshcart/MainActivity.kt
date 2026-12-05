@@ -32,7 +32,7 @@ class MainActivity : AppCompatActivity() {
 
         // Service workers can otherwise continue serving an older app shell.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            ServiceWorkerController.getInstance().setCacheMode(WebSettings.LOAD_NO_CACHE)
+            ServiceWorkerController.getInstance().serviceWorkerWebSettings.cacheMode = WebSettings.LOAD_NO_CACHE
         }
 
         webView.webViewClient = WebViewClient()

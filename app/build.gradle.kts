@@ -5,13 +5,13 @@ plugins {
 android {
     namespace = "com.cetechnologies.freshcart"
     compileSdk {
-        version = release(37)
+        version = release(36)
     }
 
     defaultConfig {
         applicationId = "com.cetechnologies.freshcart"
         minSdk = 23
-        targetSdk = 37
+        targetSdk = 36
         versionCode = 2
         versionName = "1.0.1"
 

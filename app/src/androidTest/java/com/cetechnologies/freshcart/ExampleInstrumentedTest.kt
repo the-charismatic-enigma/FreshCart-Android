@@ -245,12 +245,12 @@ class ExampleInstrumentedTest {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         try {
-            val content = activity.findViewById<FrameLayout>(android.R.id.content)
-            val root = content.getChildAt(0) as LinearLayout
             var topInset = 0
             var bottomInset = 0
             var headerFound = false
             instrumentation.runOnMainSync {
+                val content = activity.findViewById<FrameLayout>(android.R.id.content)
+                val root = content.getChildAt(0) as LinearLayout
                 topInset = root.paddingTop
                 bottomInset = root.paddingBottom
                 val matches = ArrayList<View>()

@@ -81,6 +81,7 @@ jobs:
           echo "Android user home: $ANDROID_USER_HOME"
           echo "Android AVD home: $ANDROID_AVD_HOME"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          export PATH="$SDK_ROOT/platform-tools:$SDK_ROOT/emulator:$PATH"
           SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
           AVDMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name avdmanager | head -n 1)"
           test -x "$SDKMANAGER"

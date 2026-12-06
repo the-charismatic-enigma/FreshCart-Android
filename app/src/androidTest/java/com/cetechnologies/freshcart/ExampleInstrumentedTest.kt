@@ -162,22 +162,19 @@ class ExampleInstrumentedTest {
             assertEquals("\"#about\"", evaluate(webView, "location.hash"))
 
             // Verify the separate app-account screen is closed before history.
-            evaluate(
-                webView,
-                """(function(){
-                    var panel=document.createElement('section');
-                    panel.id='fc-app-account';
-                    panel.className='fc-app-account';
-                    panel.setAttribute('aria-hidden','false');
-                    panel.innerHTML='<button type="button" data-action="back">Back</button>';
-                    panel.querySelector('[data-action="back"]').addEventListener('click',function(){
-                        document.body.classList.remove('fc-account-open');
-                        panel.setAttribute('aria-hidden','true');
-                    });
-                    document.body.appendChild(panel);
-                    document.body.classList.add('fc-account-open');
-                    return true;
-                })()"""
+            assertEquals(
+                "\"true\"",
+                evaluate(
+                    webView,
+                    """(function(){
+                        var panel=document.getElementById('fc-app-account');
+                        if(!panel) return false;
+                        panel.setAttribute('aria-hidden','false');
+                        document.body.classList.add('fc-account-open');
+                        return true;
+                    })()"""
+                ),
+                "The real app-account panel must exist before testing Back"
             )
             instrumentation.runOnMainSync { activity.onBackPressed() }
             waitFor(

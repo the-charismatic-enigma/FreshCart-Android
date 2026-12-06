@@ -60,7 +60,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api-level: [29, 30, 35, 36]
+        # Match the user's device generations: Android 11, 15 and 16.
+        # The API 29 Google APIs image bundles WebView 74, which is obsolete
+        # and not representative of an updated Android System WebView install.
+        api-level: [30, 35, 36]
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 25

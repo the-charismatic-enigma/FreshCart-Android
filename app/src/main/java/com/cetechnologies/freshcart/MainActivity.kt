@@ -333,10 +333,48 @@ class MainActivity : AppCompatActivity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
+        if (!this::webView.isInitialized) {
             super.onBackPressed()
+            return
+        }
+
+        // Close the active WebView/app overlay first. Navigating browser history
+        // while a profile panel or mobile menu is open can leave app navigation
+        // hidden or take the customer away from the storefront unexpectedly.
+        webView.evaluateJavascript(
+            """(function() {
+                var manager = document.getElementById('fc-account-v9');
+                if (manager && !manager.hidden) {
+                    var close = manager.querySelector('.fc-v9-close');
+                    if (close) close.click();
+                    return true;
+                }
+                var appAccount = document.querySelector('.fc-app-account');
+                if (document.body.classList.contains('fc-account-open') && appAccount) {
+                    var back = appAccount.querySelector('[data-action="back"]');
+                    if (back) back.click();
+                    return true;
+                }
+                var menu = document.getElementById('fc-mobile-menu-toggle');
+                if (menu && menu.getAttribute('aria-expanded') === 'true') {
+                    menu.click();
+                    return true;
+                }
+                var cart = document.getElementById('cart-overlay');
+                if (cart && cart.classList.contains('active')) {
+                    var closeCart = document.getElementById('close-cart');
+                    if (closeCart) closeCart.click();
+                    return true;
+                }
+                return false;
+            })();"""
+        ) { handled ->
+            if (handled == "true") return@evaluateJavascript
+            if (webView.canGoBack()) {
+                webView.goBack()
+            } else {
+                super.onBackPressed()
+            }
         }
     }
 

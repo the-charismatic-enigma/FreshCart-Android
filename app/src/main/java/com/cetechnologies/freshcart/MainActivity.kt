@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
+    private var startupProbeId = 0L
     private val startupHandler = Handler(Looper.getMainLooper())
     private val startupRetry = Runnable {
         if (!isFinishing && this::webView.isInitialized) {
@@ -63,6 +64,22 @@ class MainActivity : AppCompatActivity() {
                         Intent(this@MainActivity, PremiumOrdersActivity::class.java)
                             .putExtra(PremiumOrdersActivity.EXTRA_TOKEN, token)
                     )
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun onStartupCheck(result: String, probeId: Long) {
+            runOnUiThread {
+                if (probeId != startupProbeId || isFinishing) return@runOnUiThread
+                if (result == "READY") {
+                    mainFrameFailed = false
+                    startupHandler.removeCallbacks(startupRetry)
+                    hideStatusPanel()
+                } else {
+                    mainFrameFailed = true
+                    showServerWait()
+                    scheduleStartupRetry()
                 }
             }
         }
@@ -142,10 +159,46 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (!mainFrameFailed) {
-                        startupHandler.removeCallbacks(startupRetry)
-                        hideStatusPanel()
-                    }
+                    startupProbeId += 1
+                    val probeId = startupProbeId
+                    view?.evaluateJavascript(
+                        """(function(id){
+                            try {
+                                var body = (document.body && document.body.innerText || '').toLowerCase();
+                                var startupPage = /application is starting up|starting application|application loading|your application is starting/.test(body);
+                                if (startupPage) {
+                                    window.FreshCartNative.onStartupCheck('WAIT', id);
+                                    return;
+                                }
+                                var finished = false;
+                                var timer = setTimeout(function() {
+                                    if (!finished) {
+                                        finished = true;
+                                        window.FreshCartNative.onStartupCheck('WAIT', id);
+                                    }
+                                }, 8000);
+                                function finish(result) {
+                                    if (finished) return;
+                                    finished = true;
+                                    clearTimeout(timer);
+                                    window.FreshCartNative.onStartupCheck(result, id);
+                                }
+                                fetch('/api/health?__ce_startup_probe=' + Date.now(), {cache:'no-store'})
+                                    .then(function(response) {
+                                        if (!response.ok) return null;
+                                        return response.json().catch(function(){ return null; });
+                                    })
+                                    .then(function(data) {
+                                        var ready = !!data && data.success === true && data.service === 'FreshCart API';
+                                        finish(ready ? 'READY' : 'WAIT');
+                                    })
+                                    .catch(function(){ finish('WAIT'); });
+                            } catch (e) {
+                                window.FreshCartNative.onStartupCheck('WAIT', id);
+                            }
+                        })($probeId);""",
+                        null
+                    )
                     view?.evaluateJavascript(
                         "(function(){try{var t=localStorage.getItem('freshcartAuthToken');if(t&&window.FreshCartNative)window.FreshCartNative.syncAuthToken(t);}catch(e){}})();", null
                     )

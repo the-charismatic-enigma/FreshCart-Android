@@ -3,7 +3,14 @@ android {
  namespace="com.cetechnologies.freshcart"
  compileSdk { version=release(36) }
  defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=12; versionName="1.2.6"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner" }
- buildTypes { release { optimization { enable=true; packageScope=setOf("androidx.**","kotlin.**","kotlinx.**") } } }
+ buildTypes {
+  debug {
+   applicationIdSuffix=".recovery"
+   versionNameSuffix="-recovery"
+   resValue("string", "app_name", "FreshCart Recovery")
+  }
+  release { optimization { enable=true; packageScope=setOf("androidx.**","kotlin.**","kotlinx.**") } }
+ }
  compileOptions { sourceCompatibility=JavaVersion.VERSION_11; targetCompatibility=JavaVersion.VERSION_11 }
 }
 dependencies {

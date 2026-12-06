@@ -1,8 +1,10 @@
 package com.cetechnologies.freshcart
 
 import android.content.Intent
+import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
+import android.widget.LinearLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -233,4 +235,34 @@ class ExampleInstrumentedTest {
             instrumentation.runOnMainSync { activity.finish() }
         }
     }
+    @Test
+    fun nativeOrdersScreenRespectsSystemBarInsets() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PremiumOrdersActivity::class.java)
+                .putExtra(PremiumOrdersActivity.EXTRA_TOKEN, "compatibility-test-token")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        try {
+            val content = activity.findViewById<FrameLayout>(android.R.id.content)
+            val root = content.getChildAt(0) as LinearLayout
+            var topInset = 0
+            var bottomInset = 0
+            var headerFound = false
+            instrumentation.runOnMainSync {
+                topInset = root.paddingTop
+                bottomInset = root.paddingBottom
+                val matches = ArrayList<View>()
+                root.findViewsWithText(matches, "My orders", View.FIND_VIEWS_WITH_TEXT)
+                headerFound = matches.isNotEmpty()
+            }
+            assertTrue("Native My Orders screen must render its header", headerFound)
+            assertTrue("Native Orders content must be inset below the status bar", topInset > 0)
+            assertTrue("Native Orders content must be inset above the navigation bar", bottomInset > 0)
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
 }

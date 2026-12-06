@@ -82,9 +82,20 @@ jobs:
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-${API_LEVEL};google_apis;x86_64"
           echo "Runner storage before AVD creation:"
           df -h "$HOME"
-          echo no | "$AVDMANAGER" create avd --force -n freshcart-ci --package "system-images;android-${API_LEVEL};google_apis;x86_64" --device pixel_2
-          AVD_CONFIG="$HOME/.android/avd/freshcart-ci.avd/config.ini"
-          test -f "$AVD_CONFIG"
+          if ! echo no | "$AVDMANAGER" create avd --force -n freshcart-ci --package "system-images;android-${API_LEVEL};google_apis;x86_64" --device pixel_2; then
+            echo "AVD creation failed; listing available virtual devices and config paths:"
+            "$AVDMANAGER" list avd || true
+            find "$HOME/.android" -maxdepth 4 -name config.ini -print || true
+            exit 1
+          fi
+          AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          AVD_CONFIG="$(find "$AVD_HOME" -maxdepth 3 -path '*/freshcart-ci.avd/config.ini' -type f -print -quit)"
+          if [ -z "$AVD_CONFIG" ]; then
+            echo "Could not locate the created AVD config. AVD manager output:"
+            "$AVDMANAGER" list avd || true
+            find "$HOME/.android" -maxdepth 5 -name config.ini -print || true
+            exit 1
+          fi
           # The default AVD data partition exceeds the free disk on GitHub hosted
           # runners. A 2 GiB partition is ample for this app instrumentation suite.
           sed -i '/^disk.dataPartition.size=/d' "$AVD_CONFIG"

@@ -45,6 +45,7 @@ class MainActivity : AppCompatActivity() {
             OrderNotificationWorker.schedule(this@MainActivity)
         }
 
+        @JavascriptInterface
         fun openOrders(token: String) {
             syncAuthToken(token)
             runOnUiThread {

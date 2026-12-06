@@ -119,7 +119,6 @@ class ExampleInstrumentedTest {
             preferences.edit().remove("auth_token").commit()
             WorkManager.getInstance(context).cancelUniqueWork("freshcart_order_status_notifications")
 
-            val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
             preferences.edit().remove("auth_token").commit()
             evaluate(webView, "FreshCartNative.syncAuthToken(''); 'DONE'")
             assertTrue("Blank tokens must never be persisted for background notifications", !preferences.contains("auth_token"))

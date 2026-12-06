@@ -209,9 +209,9 @@ class ExampleInstrumentedTest {
                 })()"""
             )
             assertEquals(
+                "Account manager must hide app navigation while open",
                 "\"none\"",
-                evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display"),
-                "Account manager must hide app navigation while open"
+                evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display")
             )
             instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
             waitFor(
@@ -227,9 +227,9 @@ class ExampleInstrumentedTest {
                 "Android Back must close account settings and restore navigation"
             )
             assertEquals(
+                "Bottom navigation must be visible after account settings closes",
                 "\"grid\"",
-                evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display"),
-                "Bottom navigation must be visible after account settings closes"
+                evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display")
             )
             assertEquals("\"#about\"", evaluate(webView, "location.hash"))
 

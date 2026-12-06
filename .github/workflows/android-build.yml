@@ -20,6 +20,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+      - name: Free runner disk space for Android emulators
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          echo "Disk before cleanup:"
+          df -h "$HOME"
+          # Remove large preinstalled toolchains not used by this Android test job.
+          sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/share/chromium
+          echo "Disk after cleanup:"
+          df -h "$HOME"
       - name: Install Android 36 SDK
         shell: bash
         run: |
@@ -90,6 +100,11 @@ jobs:
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-${API_LEVEL};google_apis;x86_64"
           echo "Runner storage before AVD creation:"
           df -h "$HOME"
+          AVAILABLE_KB="$(df -Pk "$HOME" | awk 'NR==2 {print $4}')"
+          if [ "$AVAILABLE_KB" -lt 10000000 ]; then
+            echo "Less than 10 GB free after SDK installation; emulator boot would be unreliable."
+            exit 1
+          fi
           if ! echo no | "$AVDMANAGER" create avd --force -n freshcart-ci --package "system-images;android-${API_LEVEL};google_apis;x86_64" --device pixel_2; then
             echo "AVD creation failed; listing available virtual devices and config paths:"
             "$AVDMANAGER" list avd || true

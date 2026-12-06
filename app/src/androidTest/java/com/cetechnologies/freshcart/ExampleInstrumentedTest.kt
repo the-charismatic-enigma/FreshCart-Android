@@ -265,4 +265,44 @@ class ExampleInstrumentedTest {
         }
     }
 
+    @Test
+    fun webViewEnablesRequiredStorageAndBridgeRejectsBlankNotificationToken() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        val field = MainActivity::class.java.getDeclaredField("webView").apply {
+            isAccessible = true
+        }
+        val webView = field.get(activity) as WebView
+        try {
+            var ready = false
+            for (attempt in 0 until 90) {
+                if (evaluate(webView, "typeof FreshCartNative !== 'undefined' && typeof FreshCartNative.syncAuthToken === 'function' ? 'READY' : 'WAIT'") == "\"READY\"") {
+                    ready = true
+                    break
+                }
+                Thread.sleep(1000)
+            }
+            assertTrue("Native JavaScript bridge must be available after storefront load", ready)
+
+            var javaScriptEnabled = false
+            var domStorageEnabled = false
+            instrumentation.runOnMainSync {
+                javaScriptEnabled = webView.settings.javaScriptEnabled
+                domStorageEnabled = webView.settings.domStorageEnabled
+            }
+            assertTrue("Storefront JavaScript must be enabled", javaScriptEnabled)
+            assertTrue("WebView DOM storage must be enabled for the customer session", domStorageEnabled)
+
+            evaluate(webView, "FreshCartNative.syncAuthToken(''); 'DONE'")
+            Thread.sleep(250)
+            val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
+            assertTrue("Blank tokens must never be persisted for background notifications", !preferences.contains("auth_token"))
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
+    }
+
 }

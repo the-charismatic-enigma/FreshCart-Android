@@ -56,6 +56,11 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun clearAuthToken() {
+            OrderNotificationWorker.clearSession(this@MainActivity)
+        }
+
+        @JavascriptInterface
         fun openOrders(token: String) {
             syncAuthToken(token)
             runOnUiThread {

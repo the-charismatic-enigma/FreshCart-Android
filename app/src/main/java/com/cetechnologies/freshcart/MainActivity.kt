@@ -370,11 +370,15 @@ class MainActivity : AppCompatActivity() {
             })();"""
         ) { handled ->
             if (handled == "true") return@evaluateJavascript
-            if (webView.canGoBack()) {
-                webView.goBack()
-            } else {
-                super.onBackPressed()
-            }
+            continueBackNavigation()
+        }
+    }
+
+    private fun continueBackNavigation() {
+        if (webView.canGoBack()) {
+            webView.goBack()
+        } else {
+            super.onBackPressed()
         }
     }
 

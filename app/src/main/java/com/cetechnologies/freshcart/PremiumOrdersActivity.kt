@@ -95,7 +95,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
   body.addView(button("Back to order history"){render()})
  }
  private fun LinearLayout.timeline(status:String){
-  val key=status.lowercase(Locale.ROOT).replace("_","").replace("-","").replace(" ","")
+  val key=OrderStatusRules.normalize(status)
   if(key=="cancelled"||key=="canceled"){addView(label("Order cancelled",15f,Color.rgb(160,60,60),true));addView(label("This saved demo status does not represent a real delivery.",11f,muted));return}
   val steps=listOf("placed" to "Order placed","confirmed" to "Order confirmed","preparing" to "Preparing your order","dispatched" to "Out for delivery · demo","delivered" to "Marked as delivered · demo")
   val current=steps.indexOfFirst{it.first==key}.coerceAtLeast(0)
@@ -112,7 +112,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
  private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
  private fun money(v:Double)=NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}.format(v)
  private fun date(v:String):String=try{val d=SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss",Locale.US).parse(v.take(19));SimpleDateFormat("dd MMM yyyy · hh:mm a",Locale("en","IN")).format(d?:Date())}catch(e:Exception){v.ifBlank{"Date unavailable"}}
- private fun group(s:String?)=when(s?.lowercase(Locale.ROOT)){"delivered"->"delivered";"cancelled","canceled"->"cancelled";else->"active"}
+ private fun group(s:String?)=OrderStatusRules.group(s)
  private fun summary(a:JSONArray)=(0 until a.length()).mapNotNull{a.optJSONObject(it)}.joinToString("  ·  "){it.optString("product_name","Product")+" × "+it.optInt("quantity",1)}.ifBlank{"Order details"}
  private fun addressString(a:Any):String=if(a is JSONObject)listOf("name","phone","line1","address","line2","city","state","postalCode","pincode").map{a.optString(it)}.filter{it.isNotBlank()&&it!="null"}.distinct().joinToString(", ") else a.toString()
  private fun dp(v:Int)=(v*resources.displayMetrics.density).toInt()

@@ -175,6 +175,50 @@ class ExampleInstrumentedTest {
                     })()"""
                 )
             )
+            assertEquals(
+                "Home link must switch the app to the Home screen",
+                "\"home\"",
+                evaluate(webView, "document.body.dataset.fcAppScreen")
+            )
+            evaluate(
+                webView,
+                """(function(){
+                    document.getElementById('fc-mobile-menu-toggle').click();
+                    document.querySelector('#primary-navigation a[href="#categories"]').click();
+                    return true;
+                })()"""
+            )
+            assertEquals(
+                "Categories link must return to the visible Home screen",
+                "\"home\"",
+                evaluate(webView, "document.body.dataset.fcAppScreen")
+            )
+            assertTrue(
+                "Categories section must be visible after selecting it",
+                evaluate(webView, "getComputedStyle(document.getElementById('categories')).display !== 'none'") == "\"true\""
+            )
+            evaluate(
+                webView,
+                "document.querySelector('.fc-app-bottom-nav [data-dest=shop]').click(); true"
+            )
+            assertEquals(
+                "Bottom Shop navigation must activate the Shop screen",
+                "\"shop\"",
+                evaluate(webView, "document.body.dataset.fcAppScreen")
+            )
+            evaluate(
+                webView,
+                """(function(){
+                    document.getElementById('fc-mobile-menu-toggle').click();
+                    document.querySelector('#primary-navigation a[href="#home"]').click();
+                    return true;
+                })()"""
+            )
+            assertEquals(
+                "Hamburger Home must restore Home after visiting Shop",
+                "\"home\"",
+                evaluate(webView, "document.body.dataset.fcAppScreen")
+            )
             evaluate(
                 webView,
                 """(function(){
@@ -188,25 +232,37 @@ class ExampleInstrumentedTest {
                 "\"#about\"",
                 evaluate(webView, "location.hash")
             )
+            assertEquals(
+                "Our Story must activate its dedicated app screen",
+                "\"story\"",
+                evaluate(webView, "document.body.dataset.fcAppScreen")
+            )
+            assertTrue(
+                "Our Story section must be visible when selected",
+                evaluate(webView, "getComputedStyle(document.getElementById('about')).display !== 'none'") == "\"true\""
+            )
 
-            // Model the real account-settings close contract and bottom-nav state.
+            // Open the actual customer address manager and verify that Android
+            // Back restores the Home screen and bottom navigation.
             evaluate(
                 webView,
                 """(function(){
-                    var panel=document.createElement('section');
-                    panel.id='fc-account-v9';
-                    panel.innerHTML='<button class="fc-v9-close" type="button">Close</button>';
-                    var nav=document.querySelector('.fc-app-bottom-nav');
-                    panel.querySelector('button').addEventListener('click',function(){
-                        panel.hidden=true;
-                        document.body.classList.remove('fc-address-manager-open');
-                        if(nav) nav.setAttribute('aria-hidden','false');
-                    });
-                    document.body.appendChild(panel);
-                    document.body.classList.add('fc-address-manager-open');
-                    if(nav) nav.setAttribute('aria-hidden','true');
-                    return true;
+                    document.body.dataset.fcAppScreen='account';
+                    var button=document.getElementById('fc-account-v9-open');
+                    if(!button) return 'MISSING';
+                    button.click();
+                    return 'OPENED';
                 })()"""
+            )
+            waitFor(
+                webView,
+                """(function(){
+                    var panel=document.getElementById('fc-account-v9');
+                    return panel && !panel.hidden &&
+                        document.body.classList.contains('fc-address-manager-open') ? 'OPEN' : 'WAIT';
+                })()""",
+                "\"OPEN\"",
+                "Real address manager must open and hide bottom navigation"
             )
             assertEquals(
                 "Account manager must hide app navigation while open",
@@ -221,7 +277,8 @@ class ExampleInstrumentedTest {
                     var nav=document.querySelector('.fc-app-bottom-nav');
                     return panel && panel.hidden &&
                         !document.body.classList.contains('fc-address-manager-open') &&
-                        nav && nav.getAttribute('aria-hidden')==='false' ? 'CLOSED' : 'OPEN';
+                        nav && nav.getAttribute('aria-hidden')==='false' &&
+                        document.body.dataset.fcAppScreen==='home' ? 'CLOSED' : 'OPEN';
                 })()""",
                 "\"CLOSED\"",
                 "Android Back must close account settings and restore navigation"

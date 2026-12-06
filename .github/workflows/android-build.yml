@@ -33,15 +33,17 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: FreshCart-Android-1.2.3-premium-orders
+          name: FreshCart-Android-CI-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
 
   android-webview-emulator:
     name: Android WebView navigation emulator test
-    runs-on: ubuntu-latest
-    timeout-minutes: 35
+    # Pin to the stable hosted image: ubuntu-latest resolved to Ubuntu 26.04,
+    # where emulator-5554 never appeared and the runner timed out before tests.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 25
@@ -65,7 +67,11 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-boot-timeout: 900
           disable-animations: true
           script: |
+            adb devices
+            adb shell getprop sys.boot_completed
             chmod +x gradlew
             ./gradlew connectedDebugAndroidTest --no-daemon

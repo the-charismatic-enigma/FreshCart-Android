@@ -2,12 +2,12 @@ plugins { alias(libs.plugins.android.application) }
 android {
  namespace="com.cetechnologies.freshcart"
  compileSdk { version=release(36) }
- defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=13; versionName="1.2.7"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner" }
+ defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=13; versionName="1.2.7"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["appLabel"]="FreshCart" }
  buildTypes {
   debug {
    applicationIdSuffix=".recovery2"
    versionNameSuffix="-recovery2"
-   resValue("string", "app_name", "FreshCart Recovery 2")
+   manifestPlaceholders["appLabel"]="FreshCart Recovery 2"
   }
   release { optimization { enable=true; packageScope=setOf("androidx.**","kotlin.**","kotlinx.**") } }
  }

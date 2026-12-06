@@ -176,7 +176,7 @@ class ExampleInstrumentedTest {
 
             // Verify the separate app-account screen is closed before history.
             assertEquals(
-                "\"true\"",
+                "true",
                 evaluate(
                     webView,
                     """(function(){

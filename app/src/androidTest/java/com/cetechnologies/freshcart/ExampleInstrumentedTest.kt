@@ -1,6 +1,7 @@
 package com.cetechnologies.freshcart
 
 import android.content.Intent
+import androidx.work.WorkManager
 import android.view.View
 import android.webkit.WebView
 import android.widget.FrameLayout
@@ -75,6 +76,48 @@ class ExampleInstrumentedTest {
                 Thread.sleep(1000)
             }
             assertTrue("FreshCart storefront did not finish loading in Android WebView", ready)
+
+            // Verify the Android-injected My Orders shortcut is present and
+            // launches the native Orders activity through the JavaScript bridge.
+            var ordersLinkReady = false
+            for (attempt in 0 until 30) {
+                val link = evaluate(
+                    webView,
+                    """(function(){
+                        var a=document.getElementById('ce-native-orders-link');
+                        return a ? a.getAttribute('href') + '|' + a.textContent.trim() : 'WAIT';
+                    })()"""
+                )
+                if (link == "\"#native-orders|My Orders\"") {
+                    ordersLinkReady = true
+                    break
+                }
+                Thread.sleep(250)
+            }
+            assertTrue("Hamburger My Orders link must be injected into the WebView", ordersLinkReady)
+            val ordersMonitor = instrumentation.addMonitor(
+                PremiumOrdersActivity::class.java.name,
+                null,
+                false
+            )
+            val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
+            preferences.edit().putString("auth_token", "compatibility-test-token").commit()
+            evaluate(
+                webView,
+                """(function(){
+                    localStorage.setItem('freshcartAuthToken', 'compatibility-test-token');
+                    document.getElementById('ce-native-orders-link').click();
+                    return 'CLICKED';
+                })()"""
+            )
+            val openedOrders = instrumentation.waitForMonitorWithTimeout(ordersMonitor, 10000)
+            instrumentation.removeMonitor(ordersMonitor)
+            assertTrue("Hamburger My Orders must open the native Orders screen", openedOrders != null)
+            if (openedOrders != null) {
+                instrumentation.runOnMainSync { openedOrders.finish() }
+            }
+            preferences.edit().remove("auth_token").commit()
+            WorkManager.getInstance(context).cancelUniqueWork("freshcart_order_status_notifications")
 
             val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
             preferences.edit().remove("auth_token").commit()

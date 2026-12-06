@@ -113,6 +113,13 @@ class OrderNotificationWorker(context: Context, params: WorkerParameters) : Work
         private const val KEY_INITIALIZED = "status_snapshot_initialized"
         private const val ORDERS_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev/api/orders"
 
+        fun clearSession(context: Context) {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .edit().clear().apply()
+            WorkManager.getInstance(context)
+                .cancelUniqueWork("freshcart_order_status_notifications")
+        }
+
         fun schedule(context: Context) {
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val request = PeriodicWorkRequestBuilder<OrderNotificationWorker>(15, TimeUnit.MINUTES)

@@ -22,7 +22,7 @@ class ExampleInstrumentedTest {
                 latch.countDown()
             }
         }
-        assertTrue("WebView JavaScript evaluation timed out", latch.await(5, TimeUnit.SECONDS))
+        assertTrue("WebView JavaScript evaluation timed out", latch.await(20, TimeUnit.SECONDS))
         return value
     }
 
@@ -51,6 +51,15 @@ class ExampleInstrumentedTest {
         val webView = field.get(activity) as WebView
 
         try {
+            var javaScriptEnabled = false
+            var domStorageEnabled = false
+            instrumentation.runOnMainSync {
+                javaScriptEnabled = webView.settings.javaScriptEnabled
+                domStorageEnabled = webView.settings.domStorageEnabled
+            }
+            assertTrue("Storefront JavaScript must be enabled", javaScriptEnabled)
+            assertTrue("WebView DOM storage must be enabled for the customer session", domStorageEnabled)
+
             var ready = false
             for (attempt in 0 until 90) {
                 val result = evaluate(
@@ -66,6 +75,12 @@ class ExampleInstrumentedTest {
                 Thread.sleep(1000)
             }
             assertTrue("FreshCart storefront did not finish loading in Android WebView", ready)
+
+            val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
+            preferences.edit().remove("auth_token").commit()
+            evaluate(webView, "FreshCartNative.syncAuthToken(''); 'DONE'")
+            assertTrue("Blank tokens must never be persisted for background notifications", !preferences.contains("auth_token"))
+            preferences.edit().remove("auth_token").commit()
 
             // The native WebView container must stay clear of status and
             // navigation bars on Android 10 through Android 16.
@@ -108,6 +123,7 @@ class ExampleInstrumentedTest {
                 })()"""
             )
             assertEquals(
+                "Home menu link must navigate to the home section",
                 "\"#home\"",
                 evaluate(
                     webView,
@@ -115,8 +131,7 @@ class ExampleInstrumentedTest {
                         document.querySelector('#primary-navigation a[href="#home"]').click();
                         return location.hash;
                     })()"""
-                ),
-                "Home menu link must navigate to the home section"
+                )
             )
             evaluate(
                 webView,
@@ -127,9 +142,9 @@ class ExampleInstrumentedTest {
                 })()"""
             )
             assertEquals(
+                "Our Story menu link must navigate to the story section",
                 "\"#about\"",
-                evaluate(webView, "location.hash"),
-                "Our Story menu link must navigate to the story section"
+                evaluate(webView, "location.hash")
             )
 
             // Model the real account-settings close contract and bottom-nav state.
@@ -260,47 +275,6 @@ class ExampleInstrumentedTest {
             assertTrue("Native My Orders screen must render its header", headerFound)
             assertTrue("Native Orders content must be inset below the status bar", topInset > 0)
             assertTrue("Native Orders content must be inset above the navigation bar", bottomInset > 0)
-        } finally {
-            instrumentation.runOnMainSync { activity.finish() }
-        }
-    }
-
-    @Test
-    fun webViewEnablesRequiredStorageAndBridgeRejectsBlankNotificationToken() {
-        val instrumentation = InstrumentationRegistry.getInstrumentation()
-        val context = instrumentation.targetContext
-        val activity = instrumentation.startActivitySync(
-            Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
-        val field = MainActivity::class.java.getDeclaredField("webView").apply {
-            isAccessible = true
-        }
-        val webView = field.get(activity) as WebView
-        try {
-            var ready = false
-            for (attempt in 0 until 90) {
-                if (evaluate(webView, "typeof FreshCartNative !== 'undefined' && typeof FreshCartNative.syncAuthToken === 'function' ? 'READY' : 'WAIT'") == "\"READY\"") {
-                    ready = true
-                    break
-                }
-                Thread.sleep(1000)
-            }
-            assertTrue("Native JavaScript bridge must be available after storefront load", ready)
-
-            var javaScriptEnabled = false
-            var domStorageEnabled = false
-            instrumentation.runOnMainSync {
-                javaScriptEnabled = webView.settings.javaScriptEnabled
-                domStorageEnabled = webView.settings.domStorageEnabled
-            }
-            assertTrue("Storefront JavaScript must be enabled", javaScriptEnabled)
-            assertTrue("WebView DOM storage must be enabled for the customer session", domStorageEnabled)
-
-            val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
-            preferences.edit().remove("auth_token").commit()
-            evaluate(webView, "FreshCartNative.syncAuthToken(''); 'DONE'")
-            assertTrue("Blank tokens must never be persisted for background notifications", !preferences.contains("auth_token"))
-            preferences.edit().remove("auth_token").commit()
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

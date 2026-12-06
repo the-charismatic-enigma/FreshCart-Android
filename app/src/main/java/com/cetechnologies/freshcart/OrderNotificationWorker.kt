@@ -52,10 +52,10 @@ class OrderNotificationWorker(context: Context, params: WorkerParameters) : Work
             for (i in 0 until orders.length()) {
                 val order = orders.optJSONObject(i) ?: continue
                 val id = order.optString("id", order.optString("order_number", "order-$i"))
-                val status = order.optString("status", "placed").lowercase()
+                val status = OrderStatusRules.normalize(order.optString("status", "placed"))
                 current.put(id, status)
                 val oldStatus = previous.optString(id, "")
-                if (!firstSnapshot && oldStatus.isNotBlank() && oldStatus != status) {
+                if (OrderStatusRules.shouldNotify(firstSnapshot, oldStatus, status)) {
                     notifyStatusChanged(id, order.optString("order_number", id), status)
                 }
             }
@@ -79,14 +79,7 @@ class OrderNotificationWorker(context: Context, params: WorkerParameters) : Work
                 }
             )
         }
-        val message = when (status) {
-            "confirmed" -> "Your order has been confirmed."
-            "preparing" -> "Your order is being prepared."
-            "dispatched" -> "Your order is marked out for delivery."
-            "delivered" -> "Your order is marked as delivered."
-            "cancelled", "canceled" -> "Your order has been cancelled."
-            else -> "Your order status has been updated."
-        }
+        val message = OrderStatusRules.notificationMessage(status)
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }

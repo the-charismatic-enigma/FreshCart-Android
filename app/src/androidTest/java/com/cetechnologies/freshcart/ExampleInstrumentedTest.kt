@@ -305,4 +305,34 @@ class ExampleInstrumentedTest {
         }
     }
 
+    @Test
+    fun manifestDeclaresRequiredPermissionsAndKeepsOrdersActivityPrivate() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val packageInfo = context.packageManager.getPackageInfo(
+            context.packageName,
+            android.content.pm.PackageManager.GET_PERMISSIONS
+        )
+        val permissions = packageInfo.requestedPermissions?.toSet().orEmpty()
+        assertTrue("Internet permission is required for the storefront and order history", permissions.contains(android.Manifest.permission.INTERNET))
+        assertTrue("Android 13+ notification permission must be declared", permissions.contains(android.Manifest.permission.POST_NOTIFICATIONS))
+        assertTrue("App must target modern Android behavior", context.applicationInfo.targetSdkVersion >= 33)
+
+        val ordersInfo = context.packageManager.getActivityInfo(
+            android.content.ComponentName(context, PremiumOrdersActivity::class.java),
+            0
+        )
+        assertTrue("Native Orders screen must not be externally exported", !ordersInfo.exported)
+    }
+
+    @Test
+    fun nativeOrdersScreenRejectsMissingSessionToken() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val context = instrumentation.targetContext
+        val activity = instrumentation.startActivitySync(
+            Intent(context, PremiumOrdersActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        assertTrue("Native Orders screen must close instead of loading without a session token", activity.isFinishing)
+    }
+
 }

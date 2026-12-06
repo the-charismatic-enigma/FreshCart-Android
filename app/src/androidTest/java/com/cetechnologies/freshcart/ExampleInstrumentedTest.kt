@@ -156,7 +156,7 @@ class ExampleInstrumentedTest {
                 evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display"),
                 "Account manager must hide app navigation while open"
             )
-            instrumentation.runOnMainSync { activity.onBackPressed() }
+            instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
             waitFor(
                 webView,
                 """(function(){
@@ -191,7 +191,7 @@ class ExampleInstrumentedTest {
                 ),
                 "The real app-account panel must exist before testing Back"
             )
-            instrumentation.runOnMainSync { activity.onBackPressed() }
+            instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
             waitFor(
                 webView,
                 """(function(){
@@ -212,7 +212,7 @@ class ExampleInstrumentedTest {
                 "\"OPEN\"",
                 "Cart drawer should open for the Back-button test"
             )
-            instrumentation.runOnMainSync { activity.onBackPressed() }
+            instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
             waitFor(
                 webView,
                 "document.getElementById('cart-overlay').classList.contains('active') ? 'OPEN' : 'CLOSED'",
@@ -224,7 +224,7 @@ class ExampleInstrumentedTest {
             // Browser history is used only after all overlays are closed.
             evaluate(webView, "location.hash='#home'; true")
             evaluate(webView, "location.hash='#about'; true")
-            instrumentation.runOnMainSync { activity.onBackPressed() }
+            instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
             waitFor(
                 webView,
                 "location.hash",

@@ -134,6 +134,16 @@ jobs:
           printf '\ndisk.dataPartition.size=2G\n' >> "$AVD_CONFIG"
           echo "Configured AVD data partition:"
           grep '^disk.dataPartition.size=' "$AVD_CONFIG"
+          # GitHub-hosted runners expose KVM but may omit the runner user from
+          # the kvm group. Grant this ephemeral job user access to hardware accel.
+          if [ -e /dev/kvm ]; then
+            sudo chown "$(id -un)":kvm /dev/kvm
+            sudo chmod 660 /dev/kvm
+            ls -l /dev/kvm
+          else
+            echo "KVM device unavailable on this runner."
+            exit 1
+          fi
           adb start-server
           "$SDK_ROOT/emulator/emulator" @freshcart-ci -port 5554 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot -no-metrics -memory 2048 > "$RUNNER_TEMP/freshcart-emulator.log" 2>&1 &
           BOOTED=0

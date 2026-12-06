@@ -7,7 +7,6 @@ android {
   debug {
    applicationIdSuffix=".recovery"
    versionNameSuffix="-recovery"
-   resValue("string", "app_name", "FreshCart Recovery")
   }
   release { optimization { enable=true; packageScope=setOf("androidx.**","kotlin.**","kotlinx.**") } }
  }

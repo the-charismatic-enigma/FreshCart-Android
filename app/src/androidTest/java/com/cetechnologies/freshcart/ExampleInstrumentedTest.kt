@@ -2,6 +2,7 @@ package com.cetechnologies.freshcart
 
 import android.content.Intent
 import android.webkit.WebView
+import android.widget.FrameLayout
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,6 +65,18 @@ class ExampleInstrumentedTest {
             }
             assertTrue("FreshCart storefront did not finish loading in Android WebView", ready)
 
+            // The native WebView container must stay clear of status and
+            // navigation bars on Android 10 through Android 16.
+            val root = webView.parent as FrameLayout
+            var topInset = 0
+            var bottomInset = 0
+            instrumentation.runOnMainSync {
+                topInset = root.paddingTop
+                bottomInset = root.paddingBottom
+            }
+            assertTrue("WebView content must be inset below the status bar", topInset > 0)
+            assertTrue("WebView content must be inset above the navigation bar", bottomInset > 0)
+
             // Android Back should dismiss the open hamburger menu first.
             evaluate(
                 webView,
@@ -76,7 +89,7 @@ class ExampleInstrumentedTest {
                 webView,
                 "document.getElementById('fc-mobile-menu-toggle').getAttribute('aria-expanded')"
             ))
-            instrumentation.runOnMainSync { activity.onBackPressed() }
+            instrumentation.runOnMainSync { activity.onBackPressedDispatcher.onBackPressed() }
             waitFor(
                 webView,
                 "document.getElementById('fc-mobile-menu-toggle').getAttribute('aria-expanded')",

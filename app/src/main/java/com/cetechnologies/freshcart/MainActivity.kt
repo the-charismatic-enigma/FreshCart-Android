@@ -6,6 +6,10 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import android.view.Gravity
 import android.view.View
 import android.webkit.JavascriptInterface
@@ -34,7 +38,16 @@ class MainActivity : AppCompatActivity() {
 
     inner class Bridge {
         @JavascriptInterface
+        fun syncAuthToken(token: String) {
+            if (token.isBlank()) return
+            getSharedPreferences("freshcart_notifications", MODE_PRIVATE)
+                .edit().putString("auth_token", token).apply()
+            OrderNotificationWorker.schedule(this@MainActivity)
+        }
+
+        @JavascriptInterface
         fun openOrders(token: String) {
+            syncAuthToken(token)
             runOnUiThread {
                 if (token.isNotBlank()) {
                     startActivity(
@@ -122,6 +135,9 @@ class MainActivity : AppCompatActivity() {
                     super.onPageFinished(view, url)
                     if (!mainFrameFailed) hideStatusPanel()
                     view?.evaluateJavascript(
+                        "(function(){try{var t=localStorage.getItem('freshcartAuthToken');if(t&&window.FreshCartNative)window.FreshCartNative.syncAuthToken(t);}catch(e){}})();", null
+                    )
+                    view?.evaluateJavascript(
                         """(function(){
                             if(window.__ceNativeOrdersV1 || !document.querySelector('main'))return;
                             window.__ceNativeOrdersV1=true;
@@ -203,6 +219,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         webView.loadUrl(HOME_URL)
+        requestNotificationPermissionIfNeeded()
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3301)
+        }
     }
 
     private fun showLoading() {

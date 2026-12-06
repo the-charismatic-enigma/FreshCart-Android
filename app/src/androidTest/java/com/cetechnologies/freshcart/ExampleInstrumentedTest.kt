@@ -195,7 +195,7 @@ class ExampleInstrumentedTest {
             )
             assertTrue(
                 "Categories section must be visible after selecting it",
-                evaluate(webView, "getComputedStyle(document.getElementById('categories')).display !== 'none'") == "\"true\""
+                evaluate(webView, "getComputedStyle(document.getElementById('categories')).display !== 'none'") == "true"
             )
             evaluate(
                 webView,
@@ -239,7 +239,7 @@ class ExampleInstrumentedTest {
             )
             assertTrue(
                 "Our Story section must be visible when selected",
-                evaluate(webView, "getComputedStyle(document.getElementById('about')).display !== 'none'") == "\"true\""
+                evaluate(webView, "getComputedStyle(document.getElementById('about')).display !== 'none'") == "true"
             )
 
             // Open the actual customer address manager and verify that Android

@@ -88,7 +88,7 @@ jobs:
           # The default AVD data partition exceeds the free disk on GitHub hosted
           # runners. A 2 GiB partition is ample for this app instrumentation suite.
           sed -i '/^disk.dataPartition.size=/d' "$AVD_CONFIG"
-          printf '\\ndisk.dataPartition.size=2G\\n' >> "$AVD_CONFIG"
+          printf '\ndisk.dataPartition.size=2G\n' >> "$AVD_CONFIG"
           echo "Configured AVD data partition:"
           grep '^disk.dataPartition.size=' "$AVD_CONFIG"
           adb start-server
@@ -96,7 +96,7 @@ jobs:
           BOOTED=0
           for attempt in $(seq 1 180); do
             if adb devices | grep -q 'emulator-5554[[:space:]]*device'; then
-              if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\\r')" = "1" ]; then
+              if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
                 BOOTED=1
                 break
               fi

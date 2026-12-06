@@ -6,6 +6,8 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.core.app.ActivityCompat
@@ -35,6 +37,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
+    private val startupHandler = Handler(Looper.getMainLooper())
+    private val startupRetry = Runnable {
+        if (!isFinishing && this::webView.isInitialized) {
+            mainFrameFailed = false
+            webView.loadUrl(HOME_URL)
+        }
+    }
 
     inner class Bridge {
         @JavascriptInterface
@@ -133,7 +142,10 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (!mainFrameFailed) hideStatusPanel()
+                    if (!mainFrameFailed) {
+                        startupHandler.removeCallbacks(startupRetry)
+                        hideStatusPanel()
+                    }
                     view?.evaluateJavascript(
                         "(function(){try{var t=localStorage.getItem('freshcartAuthToken');if(t&&window.FreshCartNative)window.FreshCartNative.syncAuthToken(t);}catch(e){}})();", null
                     )
@@ -195,6 +207,7 @@ class MainActivity : AppCompatActivity() {
                     if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 500) {
                         mainFrameFailed = true
                         showServerWait()
+                        scheduleStartupRetry()
                     }
                 }
             }
@@ -238,11 +251,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showServerWait() {
-        statusTitle.text = "Waking up FreshCart"
-        statusMessage.text = "The store is taking longer than usual to respond. Please try again."
-        progress.visibility = View.GONE
-        retryButton.visibility = View.VISIBLE
+        statusTitle.text = "Starting FreshCart"
+        statusMessage.text = "The store is taking a little longer to wake up. Reconnecting automatically..."
+        progress.visibility = View.VISIBLE
+        retryButton.visibility = View.GONE
         statusPanel.visibility = View.VISIBLE
+    }
+
+    private fun scheduleStartupRetry() {
+        startupHandler.removeCallbacks(startupRetry)
+        startupHandler.postDelayed(startupRetry, 5000L)
     }
 
     private fun showConnectionError() {

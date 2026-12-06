@@ -48,8 +48,21 @@ class PremiumOrdersActivity:AppCompatActivity(){
  }
  private fun render(){
   refresh.isEnabled=true;refresh.text="↻  Refresh";body.removeAllViews()
-  val total=orders.length();val active=(0 until total).count{group(orders.optJSONObject(it)?.optString("status"))=="active"};val done=(0 until total).count{group(orders.optJSONObject(it)?.optString("status"))=="delivered"}
-  body.addView(LinearLayout(this).apply{addView(stat("TOTAL",total.toString()),LinearLayout.LayoutParams(0,-2,1f));addView(stat("ACTIVE",active.toString()),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(7)});addView(stat("COMPLETED",done.toString()),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(7)})})
+  val total=orders.length()
+  val active=(0 until total).count{group(orders.optJSONObject(it)?.optString("status"))=="active"}
+  val done=(0 until total).count{group(orders.optJSONObject(it)?.optString("status"))=="delivered"}
+  val cancelled=(0 until total).count{group(orders.optJSONObject(it)?.optString("status"))=="cancelled"}
+  body.addView(LinearLayout(this).apply{
+   orientation=LinearLayout.VERTICAL
+   addView(LinearLayout(this@PremiumOrdersActivity).apply{
+    addView(stat("TOTAL ORDERS",total.toString()),LinearLayout.LayoutParams(0,-2,1f))
+    addView(stat("IN PROGRESS",active.toString()),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(10)})
+   })
+   addView(LinearLayout(this@PremiumOrdersActivity).apply{
+    addView(stat("COMPLETED",done.toString()),LinearLayout.LayoutParams(0,-2,1f))
+    addView(stat("CANCELLED",cancelled.toString()),LinearLayout.LayoutParams(0,-2,1f).apply{leftMargin=dp(10)})
+   }.apply{layoutParams=LinearLayout.LayoutParams(-1,-2).apply{topMargin=dp(10)}})
+  }.apply{layoutParams=LinearLayout.LayoutParams(-1,-2)})
   body.addView(label("ORDER HISTORY",9f,muted,true).apply{letterSpacing=.13f;setPadding(dp(3),dp(24),0,dp(10))})
   if(total==0)body.addView(card{addView(label("Your order history is empty",18f,forest,true));addView(label("Orders you place will appear here, along with their latest status.",12f,muted).apply{setPadding(0,dp(7),0,0)})})
   else for(i in 0 until total)orders.optJSONObject(i)?.let{body.addView(orderCard(it))}
@@ -79,7 +92,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
   steps.forEachIndexed{i,s->addView(LinearLayout(this@PremiumOrdersActivity).apply{gravity=Gravity.CENTER_VERTICAL;val dot=label(if(i<current)"✓" else (i+1).toString(),11f,Color.WHITE,true).apply{gravity=Gravity.CENTER;background=shape(if(i<=current)leaf else 0xFFBFC8BE.toInt(),40);layoutParams=LinearLayout.LayoutParams(dp(29),dp(29)).apply{rightMargin=dp(12)}};addView(dot);addView(col(Color.WHITE).apply{addView(label(s.second,13f,if(i==current)forest else muted,i==current));addView(label(when{ i==current->"Current status";i<current->"Completed stage";else->"Awaiting update"},9f,muted).apply{setPadding(0,dp(2),0,0)})})});if(i<steps.lastIndex)addView(View(this@PremiumOrdersActivity).apply{setBackgroundColor(if(i<current)leaf else 0xFFE4E9E2.toInt());layoutParams=LinearLayout.LayoutParams(dp(2),dp(13)).apply{leftMargin=dp(13)}})}
   addView(label("This timeline reflects the saved demo status, not live GPS or proof of real dispatch or delivery.",9f,muted).apply{setPadding(0,dp(10),0,0)})
  }
- private fun stat(name:String,value:String)=card{addView(label(name,8f,muted,true));addView(label(value,22f,forest,true).apply{setPadding(0,dp(5),0,0)})}
+ private fun stat(name:String,value:String)=card{addView(label(name,9f,muted,true).apply{letterSpacing=.08f});addView(label(value,26f,forest,true).apply{setPadding(0,dp(7),0,0)})}
  private fun pill(s:String):View{val key=s.lowercase(Locale.ROOT).replace("_","").replace("-","").replace(" ","");val caption=when(key){"placed"->"Order placed";"confirmed"->"Order confirmed";"preparing"->"Being prepared";"dispatched"->"Out for delivery · demo";"delivered"->"Delivered · demo";"cancelled","canceled"->"Cancelled";else->"Status update"};val g=group(s);val bg=when(g){"delivered"->0xFFE2F0E3.toInt();"cancelled"->0xFFFAE7E5.toInt();else->0xFFEBF2E7.toInt()};val ink=if(g=="cancelled")0xFFA33D3D.toInt() else leaf;return label(caption,9f,ink,true).apply{gravity=Gravity.CENTER;background=shape(bg,35);setPadding(dp(10),dp(7),dp(10),dp(7));maxLines=2}}
  private fun button(caption:String,action:()->Unit)=MaterialButton(this).apply{text=caption;textSize=10f;isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(leaf);cornerRadius=dp(22);setOnClickListener{action()}}
  private fun card(build:LinearLayout.()->Unit):MaterialCardView{val inside=col(Color.WHITE).apply{setPadding(dp(15),dp(15),dp(15),dp(15));clipChildren=true;clipToPadding=true;build()};return MaterialCardView(this).apply{radius=dp(16).toFloat();cardElevation=dp(2).toFloat();setCardBackgroundColor(Color.WHITE);strokeWidth=dp(1);strokeColor=0xFFE5EAE2.toInt();addView(inside,android.widget.FrameLayout.LayoutParams(-1,-2));layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)}}}

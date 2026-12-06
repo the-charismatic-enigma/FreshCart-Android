@@ -68,6 +68,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
+      - name: Free runner disk space for Android emulators
+        shell: bash
+        run: |
+          echo "Disk before cleanup:"
+          df -h "$HOME"
+          # Remove large preinstalled toolchains not used by this Android test job.
+          sudo rm -rf /usr/share/dotnet /opt/hostedtoolcache/CodeQL /usr/local/share/chromium
+          echo "Disk after cleanup:"
+          df -h "$HOME"
       - name: Install Android 36 SDK
         shell: bash
         run: |

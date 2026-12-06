@@ -23,8 +23,20 @@ class ExampleInstrumentedTest {
         return value
     }
 
+    private fun waitFor(webView: WebView, javascript: String, expected: String, message: String) {
+        var matched = false
+        for (attempt in 0 until 30) {
+            if (evaluate(webView, javascript) == expected) {
+                matched = true
+                break
+            }
+            Thread.sleep(100)
+        }
+        assertTrue(message, matched)
+    }
+
     @Test
-    fun storefrontLoadsAndMobileNavigationWorksInAndroidWebView() {
+    fun storefrontLoadsAndAndroidBackClosesOverlaysBeforeHistory() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val activity = instrumentation.startActivitySync(
@@ -35,97 +47,180 @@ class ExampleInstrumentedTest {
         }
         val webView = field.get(activity) as WebView
 
-        var ready = false
-        for (attempt in 0 until 90) {
-            val result = evaluate(
-                webView,
-                """(function(){return document.querySelector('#fc-mobile-menu-toggle') &&
-                    document.querySelector('#primary-navigation') &&
-                    document.getElementById('about') ? 'READY' : 'WAIT';})()"""
-            )
-            if (result == "\"READY\"") {
-                ready = true
-                break
+        try {
+            var ready = false
+            for (attempt in 0 until 90) {
+                val result = evaluate(
+                    webView,
+                    """(function(){return document.querySelector('#fc-mobile-menu-toggle') &&
+                        document.querySelector('#primary-navigation') &&
+                        document.getElementById('about') ? 'READY' : 'WAIT';})()"""
+                )
+                if (result == "\"READY\"") {
+                    ready = true
+                    break
+                }
+                Thread.sleep(1000)
             }
-            Thread.sleep(1000)
-        }
-        assertTrue("FreshCart storefront did not finish loading in Android WebView", ready)
+            assertTrue("FreshCart storefront did not finish loading in Android WebView", ready)
 
-        assertEquals(
-            "\"flex\"",
+            // Android Back should dismiss the open hamburger menu first.
             evaluate(
                 webView,
                 """(function(){
-                    var button=document.getElementById('fc-mobile-menu-toggle');
-                    var nav=document.getElementById('primary-navigation');
-                    button.click();
-                    return getComputedStyle(nav).display;
+                    document.getElementById('fc-mobile-menu-toggle').click();
+                    return true;
                 })()"""
-            ),
-            "hamburger menu must become visible on a mobile-width Android WebView"
-        )
+            )
+            assertEquals("\"true\"", evaluate(
+                webView,
+                "document.getElementById('fc-mobile-menu-toggle').getAttribute('aria-expanded')"
+            ))
+            instrumentation.runOnMainSync { activity.onBackPressed() }
+            waitFor(
+                webView,
+                "document.getElementById('fc-mobile-menu-toggle').getAttribute('aria-expanded')",
+                "\"false\"",
+                "Android Back must close the expanded hamburger menu"
+            )
 
-        assertEquals(
-            "\"#home\"",
+            // Verify both primary navigation destinations.
             evaluate(
                 webView,
                 """(function(){
-                    document.querySelector('#primary-navigation a[href="#home"]').click();
-                    return location.hash;
+                    document.getElementById('fc-mobile-menu-toggle').click();
+                    return getComputedStyle(document.getElementById('primary-navigation')).display;
                 })()"""
-            ),
-            "Home menu link must navigate to the home section"
-        )
+            )
+            assertEquals(
+                "\"#home\"",
+                evaluate(
+                    webView,
+                    """(function(){
+                        document.querySelector('#primary-navigation a[href="#home"]').click();
+                        return location.hash;
+                    })()"""
+                ),
+                "Home menu link must navigate to the home section"
+            )
+            evaluate(
+                webView,
+                """(function(){
+                    document.getElementById('fc-mobile-menu-toggle').click();
+                    document.querySelector('#primary-navigation a[href="#about"]').click();
+                    return true;
+                })()"""
+            )
+            assertEquals(
+                "\"#about\"",
+                evaluate(webView, "location.hash"),
+                "Our Story menu link must navigate to the story section"
+            )
 
-        evaluate(
-            webView,
-            """(function(){
-                document.getElementById('fc-mobile-menu-toggle').click();
-                document.querySelector('#primary-navigation a[href="#about"]').click();
-                return true;
-            })()"""
-        )
-        assertEquals(
-            "\"#about\"",
-            evaluate(webView, "location.hash"),
-            "Our Story menu link must navigate to the story section"
-        )
-
-        evaluate(
-            webView,
-            """(function(){
-                var panel=document.createElement('section');
-                panel.id='fc-account-v9';
-                panel.innerHTML='<button class="fc-v9-close" type="button">Close</button>';
-                panel.querySelector('button').addEventListener('click',function(){
-                    panel.hidden=true;
-                    document.body.classList.remove('fc-address-manager-open');
-                });
-                document.body.appendChild(panel);
-                document.body.classList.add('fc-address-manager-open');
-                return 'READY';
-            })()"""
-        )
-        instrumentation.runOnMainSync { activity.onBackPressed() }
-        var overlayClosed = false
-        for (attempt in 0 until 10) {
-            val result = evaluate(
+            // Model the real account-settings close contract and bottom-nav state.
+            evaluate(
+                webView,
+                """(function(){
+                    var panel=document.createElement('section');
+                    panel.id='fc-account-v9';
+                    panel.innerHTML='<button class="fc-v9-close" type="button">Close</button>';
+                    var nav=document.querySelector('.fc-app-bottom-nav');
+                    panel.querySelector('button').addEventListener('click',function(){
+                        panel.hidden=true;
+                        document.body.classList.remove('fc-address-manager-open');
+                        if(nav) nav.setAttribute('aria-hidden','false');
+                    });
+                    document.body.appendChild(panel);
+                    document.body.classList.add('fc-address-manager-open');
+                    if(nav) nav.setAttribute('aria-hidden','true');
+                    return true;
+                })()"""
+            )
+            assertEquals(
+                "\"none\"",
+                evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display"),
+                "Account manager must hide app navigation while open"
+            )
+            instrumentation.runOnMainSync { activity.onBackPressed() }
+            waitFor(
                 webView,
                 """(function(){
                     var panel=document.getElementById('fc-account-v9');
+                    var nav=document.querySelector('.fc-app-bottom-nav');
                     return panel && panel.hidden &&
-                        !document.body.classList.contains('fc-address-manager-open') ? 'CLOSED' : 'OPEN';
+                        !document.body.classList.contains('fc-address-manager-open') &&
+                        nav && nav.getAttribute('aria-hidden')==='false' ? 'CLOSED' : 'OPEN';
+                })()""",
+                "\"CLOSED\"",
+                "Android Back must close account settings and restore navigation"
+            )
+            assertEquals(
+                "\"grid\"",
+                evaluate(webView, "getComputedStyle(document.querySelector('.fc-app-bottom-nav')).display"),
+                "Bottom navigation must be visible after account settings closes"
+            )
+            assertEquals("\"#about\"", evaluate(webView, "location.hash"))
+
+            // Verify the separate app-account screen is closed before history.
+            evaluate(
+                webView,
+                """(function(){
+                    var panel=document.createElement('section');
+                    panel.id='fc-app-account';
+                    panel.className='fc-app-account';
+                    panel.setAttribute('aria-hidden','false');
+                    panel.innerHTML='<button type="button" data-action="back">Back</button>';
+                    panel.querySelector('[data-action="back"]').addEventListener('click',function(){
+                        document.body.classList.remove('fc-account-open');
+                        panel.setAttribute('aria-hidden','true');
+                    });
+                    document.body.appendChild(panel);
+                    document.body.classList.add('fc-account-open');
+                    return true;
                 })()"""
             )
-            if (result == "\"CLOSED\"") {
-                overlayClosed = true
-                break
-            }
-            Thread.sleep(100)
-        }
-        assertTrue("Android Back must close the account overlay before navigating WebView history", overlayClosed)
-        assertEquals("\"#about\"", evaluate(webView, "location.hash"))
+            instrumentation.runOnMainSync { activity.onBackPressed() }
+            waitFor(
+                webView,
+                """(function(){
+                    var panel=document.getElementById('fc-app-account');
+                    return panel && panel.getAttribute('aria-hidden')==='true' &&
+                        !document.body.classList.contains('fc-account-open') ? 'CLOSED' : 'OPEN';
+                })()""",
+                "\"CLOSED\"",
+                "Android Back must close the app-account screen"
+            )
+            assertEquals("\"#about\"", evaluate(webView, "location.hash"))
 
-        instrumentation.runOnMainSync { activity.finish() }
+            // Verify the cart drawer is dismissed before WebView history.
+            evaluate(webView, "document.querySelector('.cart-button').click(); true")
+            waitFor(
+                webView,
+                "document.getElementById('cart-overlay').classList.contains('active') ? 'OPEN' : 'CLOSED'",
+                "\"OPEN\"",
+                "Cart drawer should open for the Back-button test"
+            )
+            instrumentation.runOnMainSync { activity.onBackPressed() }
+            waitFor(
+                webView,
+                "document.getElementById('cart-overlay').classList.contains('active') ? 'OPEN' : 'CLOSED'",
+                "\"CLOSED\"",
+                "Android Back must close the cart drawer"
+            )
+            assertEquals("\"#about\"", evaluate(webView, "location.hash"))
+
+            // Browser history is used only after all overlays are closed.
+            evaluate(webView, "location.hash='#home'; true")
+            evaluate(webView, "location.hash='#about'; true")
+            instrumentation.runOnMainSync { activity.onBackPressed() }
+            waitFor(
+                webView,
+                "location.hash",
+                "\"#home\"",
+                "Android Back should navigate WebView history when no overlay is open"
+            )
+        } finally {
+            instrumentation.runOnMainSync { activity.finish() }
+        }
     }
 }

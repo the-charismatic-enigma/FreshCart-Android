@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: freshcart-android-compatibility-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 jobs:
   build-debug-apk:
     runs-on: ubuntu-latest
@@ -33,7 +36,96 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: FreshCart-Android-1.2.3-premium-orders
+          name: FreshCart-Android-CI-debug
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+  android-webview-emulator:
+    name: Android WebView navigation API ${{ matrix.api-level }}
+    # Pin to the stable hosted image: ubuntu-latest resolved to Ubuntu 26.04,
+    # where emulator-5554 never appeared and the runner timed out before tests.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [29, 30, 35, 36]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Install Android 36 SDK
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Create Android API ${{ matrix.api-level }} emulator with bounded storage
+        shell: bash
+        env:
+          API_LEVEL: ${{ matrix.api-level }}
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          AVDMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name avdmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          test -x "$AVDMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools" "emulator" "system-images;android-${API_LEVEL};google_apis;x86_64"
+          echo "Runner storage before AVD creation:"
+          df -h "$HOME"
+          if ! echo no | "$AVDMANAGER" create avd --force -n freshcart-ci --package "system-images;android-${API_LEVEL};google_apis;x86_64" --device pixel_2; then
+            echo "AVD creation failed; listing available virtual devices and config paths:"
+            "$AVDMANAGER" list avd || true
+            find "$HOME/.android" -maxdepth 4 -name config.ini -print || true
+            exit 1
+          fi
+          AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+          AVD_CONFIG="$(find "$AVD_HOME" -maxdepth 3 -path '*/freshcart-ci.avd/config.ini' -type f -print -quit)"
+          if [ -z "$AVD_CONFIG" ]; then
+            echo "Could not locate the created AVD config. AVD manager output:"
+            "$AVDMANAGER" list avd || true
+            find "$HOME/.android" -maxdepth 5 -name config.ini -print || true
+            exit 1
+          fi
+          # The default AVD data partition exceeds the free disk on GitHub hosted
+          # runners. A 2 GiB partition is ample for this app instrumentation suite.
+          sed -i '/^disk.dataPartition.size=/d' "$AVD_CONFIG"
+          printf '\ndisk.dataPartition.size=2G\n' >> "$AVD_CONFIG"
+          echo "Configured AVD data partition:"
+          grep '^disk.dataPartition.size=' "$AVD_CONFIG"
+          adb start-server
+          "$SDK_ROOT/emulator/emulator" @freshcart-ci -port 5554 -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none -no-snapshot -no-metrics -memory 2048 > "$RUNNER_TEMP/freshcart-emulator.log" 2>&1 &
+          BOOTED=0
+          for attempt in $(seq 1 180); do
+            if adb devices | grep -q 'emulator-5554[[:space:]]*device'; then
+              if [ "$(adb -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+                BOOTED=1
+                break
+              fi
+            fi
+            sleep 2
+          done
+          if [ "$BOOTED" -ne 1 ]; then
+            echo "Emulator failed to boot. Diagnostic log follows:"
+            cat "$RUNNER_TEMP/freshcart-emulator.log"
+            adb devices || true
+            exit 1
+          fi
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb devices
+          adb shell getprop ro.build.version.sdk
+      - name: Run Android instrumentation tests
+        run: |
+          chmod +x gradlew
+          ./gradlew connectedDebugAndroidTest --no-daemon

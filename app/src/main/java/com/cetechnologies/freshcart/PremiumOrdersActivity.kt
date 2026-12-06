@@ -7,6 +7,9 @@ import android.view.Gravity
 import android.view.View
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import org.json.*
@@ -25,9 +28,9 @@ class PremiumOrdersActivity:AppCompatActivity(){
  private var token=""
  private var orders=JSONArray()
  private val forest=Color.rgb(17,57,42);private val leaf=Color.rgb(43,91,66);private val cream=Color.rgb(247,248,242);private val muted=Color.rgb(112,124,113);private val gold=Color.rgb(190,151,83)
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);token=intent.getStringExtra(EXTRA_TOKEN).orEmpty();if(token.isBlank()){finish();return};window.statusBarColor=forest;window.navigationBarColor=forest;build();load()}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);token=intent.getStringExtra(EXTRA_TOKEN).orEmpty();if(token.isBlank()){finish();return};window.statusBarColor=forest;window.navigationBarColor=forest;WindowCompat.setDecorFitsSystemWindows(window,false);build();load()}
  private fun build(){
-  val root=col(cream).apply{clipChildren=true;clipToPadding=true};val header=col(forest).apply{setPadding(dp(20),dp(22),dp(20),dp(22));clipChildren=true;clipToPadding=true}
+  val root=col(forest).apply{clipChildren=true;clipToPadding=true};val header=col(forest).apply{setPadding(dp(20),dp(22),dp(20),dp(22));clipChildren=true;clipToPadding=true}
   val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;clipChildren=true;clipToPadding=true}
   row.addView(label("‹",34f,Color.WHITE,true).apply{setPadding(0,0,dp(15),0);setOnClickListener{finish()}})
   row.addView(col(forest).apply{addView(label("FRESHCART  /  ACCOUNT",9f,0xFFBFD0C0.toInt(),true));addView(label("My orders",27f,Color.WHITE,true))},LinearLayout.LayoutParams(0,-2,1f))
@@ -35,6 +38,13 @@ class PremiumOrdersActivity:AppCompatActivity(){
   header.addView(label("Your order history, neatly organised in one place.",12f,0xFFDCE7DC.toInt()).apply{setPadding(0,dp(12),0,0)})
   root.addView(header)
   val scroll=ScrollView(this).apply{isFillViewport=true;isHorizontalScrollBarEnabled=false;isVerticalScrollBarEnabled=false;overScrollMode=View.OVER_SCROLL_NEVER;clipChildren=true;clipToPadding=true;setPadding(0,0,0,0)};body=col(cream).apply{setPadding(dp(16),dp(18),dp(16),dp(28));clipChildren=true;clipToPadding=true};scroll.addView(body,android.widget.FrameLayout.LayoutParams(-1,-2));root.addView(scroll,LinearLayout.LayoutParams(-1,0,1f));setContentView(root)
+  ViewCompat.setOnApplyWindowInsetsListener(root){view,windowInsets->
+   val safeInsets=windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+   view.setPadding(safeInsets.left,safeInsets.top,safeInsets.right,safeInsets.bottom)
+   windowInsets
+  }
+  ViewCompat.requestApplyInsets(root)
+  WindowCompat.getInsetsController(window,root).apply{isAppearanceLightStatusBars=false;isAppearanceLightNavigationBars=false}
  }
  private fun load(){
   refresh.isEnabled=false;refresh.text="Loading…";body.removeAllViews();body.addView(label("Loading your order history…",15f,forest,true))

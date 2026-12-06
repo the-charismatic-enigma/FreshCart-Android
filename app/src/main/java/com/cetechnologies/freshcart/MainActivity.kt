@@ -27,7 +27,11 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
@@ -90,6 +94,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(16, 37, 27)
         window.navigationBarColor = Color.rgb(16, 37, 27)
+        // Keep the same safe content bounds on Android 10–16. Newer Android
+        // versions enforce edge-to-edge for apps targeting API 35 and above.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
 
         WebView.setWebContentsDebuggingEnabled(false)
 
@@ -267,7 +274,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(247, 247, 237))
+            // The root paints behind transparent system bars; WebView content is
+            // inset below so controls are never hidden by status/navigation bars.
+            setBackgroundColor(Color.rgb(16, 37, 27))
             addView(webView, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -278,6 +287,19 @@ class MainActivity : AppCompatActivity() {
             ))
         }
         setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val safeInsets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, safeInsets.bottom)
+            windowInsets
+        }
+        ViewCompat.requestApplyInsets(root)
+        WindowCompat.getInsetsController(window, root).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        installBackNavigation()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             ServiceWorkerController.getInstance().serviceWorkerWebSettings.cacheMode =
@@ -331,13 +353,48 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
+    private fun installBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                // Use the AndroidX dispatcher so predictive/system Back remains
+                // supported on Android 16 when targeting API 36.
+                webView.evaluateJavascript(
+                    """(function() {
+                        var manager = document.getElementById('fc-account-v9');
+                        if (manager && !manager.hidden) {
+                            var close = manager.querySelector('.fc-v9-close');
+                            if (close) { close.click(); return true; }
+                        }
+                        var appAccount = document.querySelector('.fc-app-account');
+                        if (document.body.classList.contains('fc-account-open') && appAccount) {
+                            var back = appAccount.querySelector('[data-action="back"]');
+                            if (back) { back.click(); return true; }
+                        }
+                        var menu = document.getElementById('fc-mobile-menu-toggle');
+                        if (menu && menu.getAttribute('aria-expanded') === 'true') {
+                            menu.click();
+                            return true;
+                        }
+                        var cart = document.getElementById('cart-overlay');
+                        if (cart && cart.classList.contains('active')) {
+                            var closeCart = document.getElementById('close-cart');
+                            if (closeCart) { closeCart.click(); return true; }
+                        }
+                        return false;
+                    })();"""
+                ) { handled ->
+                    if (handled == "true") return@evaluateJavascript
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        // Temporarily disable this callback to let the system's
+                        // default Back action finish the activity without recursion.
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
     }
 
     companion object {

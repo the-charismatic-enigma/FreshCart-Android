@@ -170,6 +170,19 @@ class MainActivity : AppCompatActivity() {
                                     window.FreshCartNative.onStartupCheck('WAIT', id);
                                     return;
                                 }
+                                var finished = false;
+                                var timer = setTimeout(function() {
+                                    if (!finished) {
+                                        finished = true;
+                                        window.FreshCartNative.onStartupCheck('WAIT', id);
+                                    }
+                                }, 8000);
+                                function finish(result) {
+                                    if (finished) return;
+                                    finished = true;
+                                    clearTimeout(timer);
+                                    window.FreshCartNative.onStartupCheck(result, id);
+                                }
                                 fetch('/api/health?__ce_startup_probe=' + Date.now(), {cache:'no-store'})
                                     .then(function(response) {
                                         if (!response.ok) return null;
@@ -177,9 +190,9 @@ class MainActivity : AppCompatActivity() {
                                     })
                                     .then(function(data) {
                                         var ready = !!data && data.success === true && data.service === 'FreshCart API';
-                                        window.FreshCartNative.onStartupCheck(ready ? 'READY' : 'WAIT', id);
+                                        finish(ready ? 'READY' : 'WAIT');
                                     })
-                                    .catch(function(){ window.FreshCartNative.onStartupCheck('WAIT', id); });
+                                    .catch(function(){ finish('WAIT'); });
                             } catch (e) {
                                 window.FreshCartNative.onStartupCheck('WAIT', id);
                             }

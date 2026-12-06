@@ -91,6 +91,41 @@ class ExampleInstrumentedTest {
             "Our Story menu link must navigate to the story section"
         )
 
+        evaluate(
+            webView,
+            """(function(){
+                var panel=document.createElement('section');
+                panel.id='fc-account-v9';
+                panel.innerHTML='<button class="fc-v9-close" type="button">Close</button>';
+                panel.querySelector('button').addEventListener('click',function(){
+                    panel.hidden=true;
+                    document.body.classList.remove('fc-address-manager-open');
+                });
+                document.body.appendChild(panel);
+                document.body.classList.add('fc-address-manager-open');
+                return 'READY';
+            })()"""
+        )
+        instrumentation.runOnMainSync { activity.onBackPressed() }
+        var overlayClosed = false
+        for (attempt in 0 until 10) {
+            val result = evaluate(
+                webView,
+                """(function(){
+                    var panel=document.getElementById('fc-account-v9');
+                    return panel && panel.hidden &&
+                        !document.body.classList.contains('fc-address-manager-open') ? 'CLOSED' : 'OPEN';
+                })()"""
+            )
+            if (result == "\"CLOSED\"") {
+                overlayClosed = true
+                break
+            }
+            Thread.sleep(100)
+        }
+        assertTrue("Android Back must close the account overlay before navigating WebView history", overlayClosed)
+        assertEquals("\"#about\"", evaluate(webView, "location.hash"))
+
         instrumentation.runOnMainSync { activity.finish() }
     }
 }

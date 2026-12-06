@@ -36,7 +36,7 @@ class ExampleInstrumentedTest {
         val webView = field.get(activity) as WebView
 
         var ready = false
-        repeat(90) {
+        for (attempt in 0 until 90) {
             val result = evaluate(
                 webView,
                 """(function(){return document.querySelector('#fc-mobile-menu-toggle') &&
@@ -45,7 +45,7 @@ class ExampleInstrumentedTest {
             )
             if (result == "\"READY\"") {
                 ready = true
-                return@repeat
+                break
             }
             Thread.sleep(1000)
         }

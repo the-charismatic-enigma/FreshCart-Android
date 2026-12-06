@@ -44,7 +44,7 @@ class ExampleInstrumentedTest {
         val context = instrumentation.targetContext
         val activity = instrumentation.startActivitySync(
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        ) as MainActivity
         val field = MainActivity::class.java.getDeclaredField("webView").apply {
             isAccessible = true
         }

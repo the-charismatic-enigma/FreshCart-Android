@@ -296,10 +296,11 @@ class ExampleInstrumentedTest {
             assertTrue("Storefront JavaScript must be enabled", javaScriptEnabled)
             assertTrue("WebView DOM storage must be enabled for the customer session", domStorageEnabled)
 
-            evaluate(webView, "FreshCartNative.syncAuthToken(''); 'DONE'")
-            Thread.sleep(250)
             val preferences = context.getSharedPreferences("freshcart_notifications", android.content.Context.MODE_PRIVATE)
+            preferences.edit().remove("auth_token").commit()
+            evaluate(webView, "FreshCartNative.syncAuthToken(''); 'DONE'")
             assertTrue("Blank tokens must never be persisted for background notifications", !preferences.contains("auth_token"))
+            preferences.edit().remove("auth_token").commit()
         } finally {
             instrumentation.runOnMainSync { activity.finish() }
         }

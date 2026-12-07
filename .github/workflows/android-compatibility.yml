@@ -40,10 +40,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build FreshCart and JVM tests
+      - name: Build isolated Cloud QA variant and JVM tests
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest --no-daemon
+          ./gradlew assembleQa testQaUnitTest --no-daemon
 
       - name: Enable KVM
         run: |
@@ -65,21 +65,21 @@ jobs:
             REPORT_DIR="reports/api-${{ matrix.api-level }}"
             mkdir -p "$REPORT_DIR"
 
-            ./gradlew connectedDebugAndroidTest --no-daemon
+            ./gradlew connectedQaAndroidTest --no-daemon
 
             adb logcat -c
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/qa/app-qa.apk
 
             if [ "${{ matrix.api-level }}" -ge 33 ]; then
-              adb shell pm grant com.cetechnologies.freshcart.recovery2 android.permission.POST_NOTIFICATIONS || true
+              adb shell pm grant com.cetechnologies.freshcart.cloudqa android.permission.POST_NOTIFICATIONS || true
             fi
 
-            START_OUTPUT="$(adb shell am start -W -n com.cetechnologies.freshcart.recovery2/com.cetechnologies.freshcart.MainActivity 2>&1)"
+            START_OUTPUT="$(adb shell am start -W -n com.cetechnologies.freshcart.cloudqa/com.cetechnologies.freshcart.MainActivity 2>&1)"
             printf '%s' "$START_OUTPUT" | tee "$REPORT_DIR/launch.txt"
             printf '%s' "$START_OUTPUT" | grep -q "Status: ok"
 
             sleep 20
-            adb shell pidof com.cetechnologies.freshcart.recovery2 | tee "$REPORT_DIR/process.txt"
+            adb shell pidof com.cetechnologies.freshcart.cloudqa | tee "$REPORT_DIR/process.txt"
             test -s "$REPORT_DIR/process.txt"
 
             adb exec-out screencap -p > "$REPORT_DIR/screenshot.png"
@@ -87,21 +87,22 @@ jobs:
             adb logcat -d -t 2000 > "$REPORT_DIR/logcat.txt"
 
             if grep -E "FATAL EXCEPTION|Fatal signal" "$REPORT_DIR/logcat.txt"; then
-              echo "FreshCart reported a fatal Android runtime error."
+              echo "FreshCart Cloud QA reported a fatal Android runtime error."
               exit 1
             fi
 
-            echo "FreshCart passed instrumentation, launched and remained alive on Android API ${{ matrix.api-level }}."
+            echo "FreshCart Cloud QA passed instrumentation, launched and remained alive on Android API ${{ matrix.api-level }}."
 
-      - name: Upload emulator evidence and test results
+      - name: Upload emulator evidence, test results and installable QA APK
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: FreshCart-Android-API-${{ matrix.api-level }}-report
           path: |
             reports/api-${{ matrix.api-level }}/
+            app/build/outputs/apk/qa/app-qa.apk
             app/build/reports/androidTests/connected/
             app/build/outputs/androidTest-results/connected/
             app/build/reports/tests/
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 30

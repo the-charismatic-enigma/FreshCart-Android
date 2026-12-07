@@ -6,6 +6,8 @@ on:
   push:
     branches: [main, fix/android16-back-navigation-v1]
   workflow_dispatch:
+  schedule:
+    - cron: "15 3 * * *"
 
 permissions:
   contents: read
@@ -16,12 +18,12 @@ concurrency:
 
 jobs:
   emulator-smoke:
-    name: Android API ${{ matrix.api-level }} launch test
+    name: Android API ${{ matrix.api-level }} compatibility
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 3
       matrix:
         api-level: [23, 30, 36]
 
@@ -38,7 +40,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build FreshCart debug APK
+      - name: Build FreshCart and JVM tests
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug testDebugUnitTest --no-daemon
@@ -49,7 +51,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Boot Android emulator and run launch smoke test
+      - name: Boot emulator and run Android instrumentation tests
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api-level }}
@@ -62,6 +64,8 @@ jobs:
             set -euo pipefail
             REPORT_DIR="reports/api-${{ matrix.api-level }}"
             mkdir -p "$REPORT_DIR"
+
+            ./gradlew connectedDebugAndroidTest --no-daemon
 
             adb logcat -c
             adb install -r app/build/outputs/apk/debug/app-debug.apk
@@ -80,20 +84,24 @@ jobs:
 
             adb exec-out screencap -p > "$REPORT_DIR/screenshot.png"
             adb shell dumpsys activity activities > "$REPORT_DIR/activities.txt"
-            adb logcat -d -t 1500 > "$REPORT_DIR/logcat.txt"
+            adb logcat -d -t 2000 > "$REPORT_DIR/logcat.txt"
 
             if grep -E "FATAL EXCEPTION|Fatal signal" "$REPORT_DIR/logcat.txt"; then
               echo "FreshCart reported a fatal Android runtime error."
               exit 1
             fi
 
-            echo "FreshCart launched and remained alive on Android API ${{ matrix.api-level }}."
+            echo "FreshCart passed instrumentation, launched and remained alive on Android API ${{ matrix.api-level }}."
 
-      - name: Upload emulator evidence
+      - name: Upload emulator evidence and test results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: FreshCart-Android-API-${{ matrix.api-level }}-report
-          path: reports/api-${{ matrix.api-level }}/
+          path: |
+            reports/api-${{ matrix.api-level }}/
+            app/build/reports/androidTests/connected/
+            app/build/outputs/androidTest-results/connected/
+            app/build/reports/tests/
           if-no-files-found: ignore
           retention-days: 14

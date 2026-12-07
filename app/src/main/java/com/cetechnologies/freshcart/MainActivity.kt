@@ -165,6 +165,13 @@ class MainActivity : AppCompatActivity() {
                         """(function(id){
                             try {
                                 var body = (document.body && document.body.innerText || '').toLowerCase();
+                                // The gateway returns a branded HTML wait page while Render wakes.
+                                // Treat it as a valid page so the native error overlay does not hide it.
+                                var gatewayWaitPage = /freshcart is opening/.test(body);
+                                if (gatewayWaitPage) {
+                                    window.FreshCartNative.onStartupCheck('READY', id);
+                                    return;
+                                }
                                 var startupPage = /application is starting up|starting application|application loading|your application is starting/.test(body);
                                 if (startupPage) {
                                     window.FreshCartNative.onStartupCheck('WAIT', id);
@@ -257,7 +264,10 @@ class MainActivity : AppCompatActivity() {
                     errorResponse: android.webkit.WebResourceResponse?
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
-                    if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 500) {
+                    val isGatewayWaitPage = request?.url?.host == "freshcart-gateway.vidhukrishna3615.workers.dev" &&
+                        errorResponse?.statusCode == 503
+                    if (request?.isForMainFrame == true &&
+                        (errorResponse?.statusCode ?: 0) >= 500 && !isGatewayWaitPage) {
                         mainFrameFailed = true
                         showServerWait()
                         scheduleStartupRetry()

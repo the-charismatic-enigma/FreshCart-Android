@@ -8,8 +8,9 @@ on:
 permissions:
   contents: read
 jobs:
-  build-debug-apk:
+  build-debug-and-cloudqa-apks:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - name: Set up Java 25
@@ -26,14 +27,21 @@ jobs:
           yes | "$SDKMANAGER" --licenses || true
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
-      - name: Build and test
+      - name: Build debug and isolated Cloud QA APKs
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest --no-daemon
-      - name: Upload installable debug APK
+          ./gradlew assembleDebug assembleQa testDebugUnitTest testQaUnitTest --no-daemon
+      - name: Upload existing Recovery 2 debug APK
         uses: actions/upload-artifact@v4
         with:
           name: FreshCart-Android-1.2.8-recovery2
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload separately installable Cloud QA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-Android-CloudQA-1.2.8
+          path: app/build/outputs/apk/qa/app-qa.apk
           if-no-files-found: error
           retention-days: 30

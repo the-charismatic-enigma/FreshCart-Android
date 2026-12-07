@@ -30,7 +30,7 @@ jobs:
       - name: Build debug and isolated Cloud QA APKs
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug assembleQa testDebugUnitTest testQaUnitTest --no-daemon
+          ./gradlew assembleDebug assembleQa testQaUnitTest --no-daemon
       - name: Upload existing Recovery 2 debug APK
         uses: actions/upload-artifact@v4
         with:

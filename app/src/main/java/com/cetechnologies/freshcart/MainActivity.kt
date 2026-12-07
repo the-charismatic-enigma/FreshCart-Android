@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -289,6 +290,22 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(root)
 
+        // Use AndroidX Back dispatch so Android 13+ system and predictive Back
+        // events reach the WebView handler consistently.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (this@MainActivity::webView.isInitialized && webView.canGoBack()) {
+                    webView.goBack()
+                    return
+                }
+
+                // Preserve the normal Activity exit behaviour when no page history exists.
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
+                isEnabled = true
+            }
+        })
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             ServiceWorkerController.getInstance().serviceWorkerWebSettings.cacheMode =
                 WebSettings.LOAD_NO_CACHE
@@ -340,15 +357,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
 
     companion object {
         private const val HOME_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev"

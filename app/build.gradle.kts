@@ -2,7 +2,7 @@ plugins { alias(libs.plugins.android.application) }
 android {
  namespace="com.cetechnologies.freshcart"
  compileSdk { version=release(36) }
- defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=13; versionName="1.2.7"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["appLabel"]="FreshCart" }
+ defaultConfig { applicationId="com.cetechnologies.freshcart"; minSdk=23; targetSdk=36; versionCode=14; versionName="1.2.8"; testInstrumentationRunner="androidx.test.runner.AndroidJUnitRunner"; manifestPlaceholders["appLabel"]="FreshCart" }
  buildTypes {
   debug {
    applicationIdSuffix=".recovery2"

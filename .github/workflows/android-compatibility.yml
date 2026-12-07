@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, fix/android16-back-navigation-v1]
   workflow_dispatch:
 
 permissions:
@@ -71,8 +71,8 @@ jobs:
             fi
 
             START_OUTPUT="$(adb shell am start -W -n com.cetechnologies.freshcart.recovery2/com.cetechnologies.freshcart.MainActivity 2>&1)"
-            printf '%s\\n' "$START_OUTPUT" | tee "$REPORT_DIR/launch.txt"
-            printf '%s\\n' "$START_OUTPUT" | grep -q "Status: ok"
+            printf '%s' "$START_OUTPUT" | tee "$REPORT_DIR/launch.txt"
+            printf '%s' "$START_OUTPUT" | grep -q "Status: ok"
 
             sleep 20
             adb shell pidof com.cetechnologies.freshcart.recovery2 | tee "$REPORT_DIR/process.txt"

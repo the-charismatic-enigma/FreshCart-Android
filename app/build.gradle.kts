@@ -7,6 +7,7 @@ android {
     compileSdk {
         version = release(36)
     }
+    testBuildType = "qa"
 
     defaultConfig {
         applicationId = "com.cetechnologies.freshcart"

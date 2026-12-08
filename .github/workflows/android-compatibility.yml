@@ -3,11 +3,7 @@ name: Android Compatibility Smoke Tests
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main, fix/android16-back-navigation-v1]
   workflow_dispatch:
-  schedule:
-    - cron: "15 3 * * *"
 
 permissions:
   contents: read

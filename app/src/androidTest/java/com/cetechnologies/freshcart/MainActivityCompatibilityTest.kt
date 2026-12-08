@@ -85,10 +85,13 @@ class MainActivityCompatibilityTest {
                 val webView = webViewRef.get()!!
                 assertTrue("WebView should have a previous history entry", webView.canGoBack())
                 activity.onBackPressedDispatcher.onBackPressed()
-                webView.evaluateJavascript("location.pathname") {
-                    finalPath.set(it)
-                    pathRead.countDown()
-                }
+                // MainActivity resolves the overlay check asynchronously before goBack().
+                webView.postDelayed({
+                    webView.evaluateJavascript("location.pathname") {
+                        finalPath.set(it)
+                        pathRead.countDown()
+                    }
+                }, 500)
             }
 
             assertTrue("Previous page path should be readable", pathRead.await(5, TimeUnit.SECONDS))

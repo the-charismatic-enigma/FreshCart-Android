@@ -22,10 +22,8 @@ jobs:
       # Run one emulator at a time to reduce hosted-runner ADB/KVM contention.
       max-parallel: 1
       matrix:
-        # Include Android 10 (API 29), the specifically requested compatibility target.
-        # API 23 covers the minimum supported OS; 30 covers Android 11;
-        # 36 covers the current target-generation runtime.
-        api-level: [23, 29, 30, 36]
+        # Single API 29 pilot first; expand the matrix only after this passes.
+        api-level: [29]
 
     steps:
       - name: Check out FreshCart

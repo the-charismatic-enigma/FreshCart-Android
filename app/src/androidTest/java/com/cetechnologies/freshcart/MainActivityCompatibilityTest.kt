@@ -1,10 +1,12 @@
 package com.cetechnologies.freshcart
 
+import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebView
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -18,7 +20,9 @@ class MainActivityCompatibilityTest {
 
     @Test
     fun activityCreatesConfiguredWebView() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
+        ActivityScenario.launch<MainActivity>(launchIntent).use { scenario ->
             scenario.onActivity { activity ->
                 val webView = requireNotNull(findWebView(activity.window.decorView)) {
                     "FreshCart must create its WebView"
@@ -31,7 +35,9 @@ class MainActivityCompatibilityTest {
 
     @Test
     fun systemBackReturnsToPreviousWebViewHistoryEntry() {
-        ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
+        ActivityScenario.launch<MainActivity>(launchIntent).use { scenario ->
             val testOrigin = "https://freshcart-ci.invalid/"
             val firstPageLoaded = CountDownLatch(1)
             val webViewRef = AtomicReference<WebView?>()

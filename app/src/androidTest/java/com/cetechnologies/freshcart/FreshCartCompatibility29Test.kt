@@ -218,14 +218,18 @@ class FreshCartCompatibility29Test {
     }
 
     @Test
-    fun webViewHasChromeClientInstalled() {
+    fun activityUsesResizeForSoftKeyboard() {
         launchQa().use { scenario ->
             scenario.onActivity { activity ->
-                assertTrue(webView(activity).webChromeClient is WebChromeClient)
+                val adjustMode = activity.window.attributes.softInputMode and
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST
+                assertEquals(
+                    android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE,
+                    adjustMode
+                )
             }
         }
     }
-
     @Test
     fun qaModeDoesNotNavigateToLiveStoreOnStartup() {
         launchQa().use { scenario ->

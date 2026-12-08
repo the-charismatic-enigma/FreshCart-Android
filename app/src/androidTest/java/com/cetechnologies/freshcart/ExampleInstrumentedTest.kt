@@ -1,127 +1,103 @@
 package com.cetechnologies.freshcart
 
 import android.content.Intent
-import android.webkit.JavascriptInterface
+import android.view.ViewGroup
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
-import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
-/**
- * Installation and Android system-Back contract tests for the Cloud QA build.
- */
 @RunWith(AndroidJUnit4::class)
 class ExampleInstrumentedTest {
     @Test
     fun appUsesFreshCartPackageAndHasLauncherActivity() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val packageName = context.packageName
-
-        assertTrue(
-            "Unexpected application package: $packageName",
-            packageName.startsWith("com.cetechnologies.freshcart")
-        )
-
+        assertTrue("Unexpected package: $packageName", packageName.startsWith("com.cetechnologies.freshcart"))
         val launchIntent = context.packageManager.getLaunchIntentForPackage(packageName)
         assertNotNull("FreshCart must declare a launcher activity", launchIntent)
-        assertEquals(
-            "com.cetechnologies.freshcart.MainActivity",
-            launchIntent!!.component?.className
-        )
-        assertTrue(
-            "Launcher intent must start the app",
-            launchIntent.action == Intent.ACTION_MAIN
-        )
+        assertEquals("com.cetechnologies.freshcart.MainActivity", launchIntent!!.component?.className)
+        assertEquals(Intent.ACTION_MAIN, launchIntent.action)
     }
 
     @Test
-    fun systemBackNavigatesWebViewHistoryInsteadOfExitingActivity() {
-        val ready = CountDownLatch(1)
-        val backFinished = CountDownLatch(1)
-        val currentPath = AtomicReference<String?>()
+    fun systemBackNavigatesRealWebViewHistoryInsteadOfExitingActivity() {
+        val origin = "https://freshcart-ci.invalid"
+        val firstLoaded = CountDownLatch(1)
+        val secondLoaded = CountDownLatch(1)
+        val returnedToFirst = CountDownLatch(1)
+        val observedUrl = AtomicReference<String?>()
         val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
         val scenario = ActivityScenario.launch<MainActivity>(launchIntent)
-
         try {
             scenario.onActivity { activity ->
                 val content = activity.findViewById<ViewGroup>(android.R.id.content)
-                val root = content.getChildAt(0) as FrameLayout
-                val webView = root.getChildAt(0) as WebView
-                webView.settings.javaScriptEnabled = true
-                webView.addJavascriptInterface(object {
-                    @JavascriptInterface
-                    fun ready() {
-                        ready.countDown()
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
+                webView.webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                        val path = request?.url?.path ?: return null
+                        val html = when (path) {
+                            "/one" -> "<html><body>page one</body></html>"
+                            "/two" -> "<html><body>page two</body></html>"
+                            else -> return null
+                        }
+                        return WebResourceResponse("text/html", "UTF-8", ByteArrayInputStream(html.toByteArray()))
                     }
-                }, "FreshCartQaBridge")
-                webView.loadDataWithBaseURL(
-                    "https://qa.freshcart.invalid/one",
-                    "<html><head><title>FreshCart Back Test</title></head><body><script>FreshCartQaBridge.ready()</script><main>QA page one</main></body></html>",
-                    "text/html",
-                    "UTF-8",
-                    null
-                )
-            }
-
-            assertTrue(
-                "WebView did not finish loading the local back-navigation test page",
-                ready.await(15, TimeUnit.SECONDS)
-            )
-
-            val historyUpdated = CountDownLatch(1)
-            scenario.onActivity { activity ->
-                val content = activity.findViewById<ViewGroup>(android.R.id.content)
-                val root = content.getChildAt(0) as FrameLayout
-                val webView = root.getChildAt(0) as WebView
-                webView.evaluateJavascript(
-                    "history.pushState({}, '', '/two'); location.pathname"
-                ) { value ->
-                    currentPath.set(value)
-                    historyUpdated.countDown()
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        when (url) {
+                            "$origin/one" -> firstLoaded.countDown()
+                            "$origin/two" -> secondLoaded.countDown()
+                        }
+                    }
                 }
+                webView.loadUrl("$origin/one")
             }
-
-            assertTrue("WebView did not create the second history entry", historyUpdated.await(10, TimeUnit.SECONDS))
-            assertEquals("\"/two\"", currentPath.get())
-
+            assertTrue("First local WebView page did not load", firstLoaded.await(10, TimeUnit.SECONDS))
             scenario.onActivity { activity ->
                 val content = activity.findViewById<ViewGroup>(android.R.id.content)
-                val root = content.getChildAt(0) as FrameLayout
-                val webView = root.getChildAt(0) as WebView
-                activity.onBackPressedDispatcher.onBackPressed()
-                // The native Back handler first evaluates overlay state asynchronously.
-                // Wait for that callback and WebView.goBack() before reading the page.
-                webView.postDelayed({
-                    webView.evaluateJavascript("location.pathname") { value ->
-                        currentPath.set(value)
-                        backFinished.countDown()
-                    }
-                }, 500)
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
+                webView.loadUrl("$origin/two")
             }
-
-            assertTrue("System Back did not return a WebView result", backFinished.await(10, TimeUnit.SECONDS))
-            assertEquals(
-                "System Back must navigate to the previous WebView history entry",
-                "\"/one\"",
-                currentPath.get()
-            )
+            assertTrue("Second local WebView page did not load", secondLoaded.await(10, TimeUnit.SECONDS))
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
+                assertTrue("A real previous page must exist before Back", webView.canGoBack())
+                webView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        if (url == "$origin/one") {
+                            observedUrl.set(url)
+                            returnedToFirst.countDown()
+                        }
+                    }
+                }
+                activity.onBackPressedDispatcher.onBackPressed()
+            }
+            assertTrue("Android Back did not return to the first page", returnedToFirst.await(10, TimeUnit.SECONDS))
+            assertEquals("$origin/one", observedUrl.get())
+            scenario.onActivity { activity ->
+                assertFalse("Back must navigate WebView, not finish the Activity", activity.isFinishing)
+            }
         } finally {
             scenario.close()
         }
     }
+
     @Test
     fun systemBackClosesCartOverlayWithoutExitingActivity() {
         val pageLoaded = CountDownLatch(1)
@@ -130,53 +106,38 @@ class ExampleInstrumentedTest {
         val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
         val scenario = ActivityScenario.launch<MainActivity>(launchIntent)
-
         try {
             scenario.onActivity { activity ->
                 val content = activity.findViewById<ViewGroup>(android.R.id.content)
-                val root = content.getChildAt(0) as FrameLayout
-                val webView = root.getChildAt(0) as WebView
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
                 webView.webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        pageLoaded.countDown()
-                    }
+                    override fun onPageFinished(view: WebView?, url: String?) { pageLoaded.countDown() }
                 }
                 webView.loadDataWithBaseURL(
                     "https://qa.freshcart.invalid/",
-                    """<html><body>
-                        <div id="cart-overlay" class="active" aria-hidden="false">
-                            <button id="close-cart" onclick="document.getElementById('cart-overlay').classList.remove('active')">Close</button>
-                        </div>
-                    </body></html>""",
-                    "text/html",
-                    "UTF-8",
-                    null
+                    """<html><body><div id="cart-overlay" class="active" aria-hidden="false"><button id="close-cart" onclick="document.getElementById('cart-overlay').classList.remove('active')">Close</button></div></body></html>""",
+                    "text/html", "UTF-8", null
                 )
             }
-
-            assertTrue("Local cart test page did not load", pageLoaded.await(10, TimeUnit.SECONDS))
-
+            assertTrue("Local cart page did not load", pageLoaded.await(10, TimeUnit.SECONDS))
             scenario.onActivity { activity ->
                 val content = activity.findViewById<ViewGroup>(android.R.id.content)
-                val root = content.getChildAt(0) as FrameLayout
-                val webView = root.getChildAt(0) as WebView
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
                 activity.onBackPressedDispatcher.onBackPressed()
-                webView.evaluateJavascript(
-                    "document.getElementById('cart-overlay').classList.contains('active')"
-                ) { value ->
-                    cartState.set(value)
-                    backFinished.countDown()
-                }
+                webView.postDelayed({
+                    webView.evaluateJavascript("document.getElementById('cart-overlay').classList.contains('active')") {
+                        cartState.set(it)
+                        backFinished.countDown()
+                    }
+                }, 500)
             }
-
-            assertTrue("Back did not complete the cart overlay check", backFinished.await(10, TimeUnit.SECONDS))
+            assertTrue("Back did not complete cart overlay handling", backFinished.await(10, TimeUnit.SECONDS))
             assertEquals("false", cartState.get())
             scenario.onActivity { activity ->
-                assertFalse("Back must close the cart, not finish FreshCart", activity.isFinishing)
+                assertFalse("Back must close cart, not finish FreshCart", activity.isFinishing)
             }
         } finally {
             scenario.close()
         }
     }
-
 }

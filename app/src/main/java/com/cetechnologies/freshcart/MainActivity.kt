@@ -290,19 +290,53 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(root)
 
-        // Use AndroidX Back dispatch so Android 13+ system and predictive Back
-        // events reach the WebView handler consistently.
+        // Handle in-page drawers/dialogs before WebView history. The shopping bag
+        // is a JavaScript overlay, not a browser-history entry; without this check
+        // Android Back can exit the Activity while the bag is open.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (this@MainActivity::webView.isInitialized && webView.canGoBack()) {
-                    webView.goBack()
+                if (!this@MainActivity::webView.isInitialized) {
+                    finish()
                     return
                 }
 
-                // Preserve the normal Activity exit behaviour when no page history exists.
-                isEnabled = false
-                onBackPressedDispatcher.onBackPressed()
-                isEnabled = true
+                webView.evaluateJavascript(
+                    """
+                    (function() {
+                        var cart = document.querySelector('#cart-overlay.active');
+                        if (cart) {
+                            var close = document.getElementById('close-cart');
+                            if (close) close.click();
+                            else {
+                                cart.classList.remove('active');
+                                document.body.classList.remove('fc-cart-open');
+                                cart.setAttribute('aria-hidden', 'true');
+                            }
+                            return true;
+                        }
+
+                        var modal = document.querySelector('.fc-v3-overlay.active');
+                        if (modal) {
+                            modal.classList.remove('active');
+                            return true;
+                        }
+
+                        return false;
+                    })();
+                    """.trimIndent()
+                ) { result ->
+                    if (result == "true") return@evaluateJavascript
+
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        // Preserve normal Activity exit only when no overlay or page
+                        // history can consume the Back action.
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
             }
         })
 

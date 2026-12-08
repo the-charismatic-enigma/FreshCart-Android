@@ -102,10 +102,14 @@ class ExampleInstrumentedTest {
                 val root = content.getChildAt(0) as FrameLayout
                 val webView = root.getChildAt(0) as WebView
                 activity.onBackPressedDispatcher.onBackPressed()
-                webView.evaluateJavascript("location.pathname") { value ->
-                    currentPath.set(value)
-                    backFinished.countDown()
-                }
+                // The native Back handler first evaluates overlay state asynchronously.
+                // Wait for that callback and WebView.goBack() before reading the page.
+                webView.postDelayed({
+                    webView.evaluateJavascript("location.pathname") { value ->
+                        currentPath.set(value)
+                        backFinished.countDown()
+                    }
+                }, 500)
             }
 
             assertTrue("System Back did not return a WebView result", backFinished.await(10, TimeUnit.SECONDS))

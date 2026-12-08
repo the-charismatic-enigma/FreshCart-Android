@@ -23,7 +23,8 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 3
+      # Run one emulator at a time to reduce hosted-runner ADB/KVM contention.
+      max-parallel: 1
       matrix:
         api-level: [23, 30, 36]
 
@@ -58,7 +59,8 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -wipe-data
+          emulator-boot-timeout: 600
           disable-animations: true
           script: |
             set -euo pipefail

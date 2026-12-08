@@ -38,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
+    private var isQaTestMode = false
     private var startupProbeId = 0L
     private val startupHandler = Handler(Looper.getMainLooper())
     private val startupRetry = Runnable {
@@ -89,6 +90,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isQaTestMode = intent.getBooleanExtra(EXTRA_QA_TEST_MODE, false)
         window.statusBarColor = Color.rgb(16, 37, 27)
         window.navigationBarColor = Color.rgb(16, 37, 27)
 
@@ -160,6 +162,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (isQaTestMode) return
                     startupProbeId += 1
                     val probeId = startupProbeId
                     view?.evaluateJavascript(
@@ -345,8 +348,12 @@ class MainActivity : AppCompatActivity() {
                 WebSettings.LOAD_NO_CACHE
         }
 
-        webView.loadUrl(HOME_URL)
-        requestNotificationPermissionIfNeeded()
+        // Instrumentation tests use a local WebView document so legacy Android WebView
+        // providers are not held idle by live network requests or startup retries.
+        if (!isQaTestMode) {
+            webView.loadUrl(HOME_URL)
+            requestNotificationPermissionIfNeeded()
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -393,6 +400,7 @@ class MainActivity : AppCompatActivity() {
         (value * resources.displayMetrics.density).toInt()
 
     companion object {
+        const val EXTRA_QA_TEST_MODE = "com.cetechnologies.freshcart.EXTRA_QA_TEST_MODE"
         private const val HOME_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev"
     }
 }

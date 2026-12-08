@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, fix/android16-back-navigation-v1]
   workflow_dispatch:
   schedule:
     - cron: "15 3 * * *"
@@ -26,7 +26,10 @@ jobs:
       # Run one emulator at a time to reduce hosted-runner ADB/KVM contention.
       max-parallel: 1
       matrix:
-        api-level: [23, 30, 36]
+        # Include Android 10 (API 29), the specifically requested compatibility target.
+        # API 23 covers the minimum supported OS; 30 covers Android 11;
+        # 36 covers the current target-generation runtime.
+        api-level: [23, 29, 30, 36]
 
     steps:
       - name: Check out FreshCart

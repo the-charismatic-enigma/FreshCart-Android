@@ -3,12 +3,14 @@ package com.cetechnologies.freshcart
 import android.content.Intent
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,7 +51,9 @@ class ExampleInstrumentedTest {
         val ready = CountDownLatch(1)
         val backFinished = CountDownLatch(1)
         val currentPath = AtomicReference<String?>()
-        val scenario = ActivityScenario.launch(MainActivity::class.java)
+        val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
+        val scenario = ActivityScenario.launch<MainActivity>(launchIntent)
 
         try {
             scenario.onActivity { activity ->
@@ -114,4 +118,61 @@ class ExampleInstrumentedTest {
             scenario.close()
         }
     }
+    @Test
+    fun systemBackClosesCartOverlayWithoutExitingActivity() {
+        val pageLoaded = CountDownLatch(1)
+        val cartState = AtomicReference<String?>()
+        val backFinished = CountDownLatch(1)
+        val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
+        val scenario = ActivityScenario.launch<MainActivity>(launchIntent)
+
+        try {
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                val root = content.getChildAt(0) as FrameLayout
+                val webView = root.getChildAt(0) as WebView
+                webView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        pageLoaded.countDown()
+                    }
+                }
+                webView.loadDataWithBaseURL(
+                    "https://qa.freshcart.invalid/",
+                    """<html><body>
+                        <div id="cart-overlay" class="active" aria-hidden="false">
+                            <button id="close-cart" onclick="document.getElementById('cart-overlay').classList.remove('active')">Close</button>
+                        </div>
+                    </body></html>""",
+                    "text/html",
+                    "UTF-8",
+                    null
+                )
+            }
+
+            assertTrue("Local cart test page did not load", pageLoaded.await(10, TimeUnit.SECONDS))
+
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                val root = content.getChildAt(0) as FrameLayout
+                val webView = root.getChildAt(0) as WebView
+                activity.onBackPressedDispatcher.onBackPressed()
+                webView.evaluateJavascript(
+                    "document.getElementById('cart-overlay').classList.contains('active')"
+                ) { value ->
+                    cartState.set(value)
+                    backFinished.countDown()
+                }
+            }
+
+            assertTrue("Back did not complete the cart overlay check", backFinished.await(10, TimeUnit.SECONDS))
+            assertEquals("false", cartState.get())
+            scenario.onActivity { activity ->
+                assertFalse("Back must close the cart, not finish FreshCart", activity.isFinishing)
+            }
+        } finally {
+            scenario.close()
+        }
+    }
+
 }

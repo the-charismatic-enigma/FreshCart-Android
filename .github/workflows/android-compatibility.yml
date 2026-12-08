@@ -66,36 +66,20 @@ jobs:
           emulator-boot-timeout: 600
           disable-animations: true
           script: |
-            set -euo pipefail
-            REPORT_DIR="reports/api-${{ matrix.api-level }}"
-            mkdir -p "$REPORT_DIR"
-
+            mkdir -p "reports/api-${{ matrix.api-level }}"
             ./gradlew connectedQaAndroidTest --no-daemon
-
             adb logcat -c
             adb install -r app/build/outputs/apk/qa/app-qa.apk
-
-            if [ "${{ matrix.api-level }}" -ge 33 ]; then
-              adb shell pm grant com.cetechnologies.freshcart.cloudqa android.permission.POST_NOTIFICATIONS || true
-            fi
-
-            START_OUTPUT="$(adb shell am start -W -n com.cetechnologies.freshcart.cloudqa/com.cetechnologies.freshcart.MainActivity 2>&1)"
-            printf '%s' "$START_OUTPUT" | tee "$REPORT_DIR/launch.txt"
-            printf '%s' "$START_OUTPUT" | grep -q "Status: ok"
-
+            if [ "${{ matrix.api-level }}" -ge 33 ]; then adb shell pm grant com.cetechnologies.freshcart.cloudqa android.permission.POST_NOTIFICATIONS || true; fi
+            adb shell am start -W -n com.cetechnologies.freshcart.cloudqa/com.cetechnologies.freshcart.MainActivity 2>&1 | tee "reports/api-${{ matrix.api-level }}/launch.txt"
+            grep -q "Status: ok" "reports/api-${{ matrix.api-level }}/launch.txt"
             sleep 20
-            adb shell pidof com.cetechnologies.freshcart.cloudqa | tee "$REPORT_DIR/process.txt"
-            test -s "$REPORT_DIR/process.txt"
-
-            adb exec-out screencap -p > "$REPORT_DIR/screenshot.png"
-            adb shell dumpsys activity activities > "$REPORT_DIR/activities.txt"
-            adb logcat -d -t 2000 > "$REPORT_DIR/logcat.txt"
-
-            if grep -E "FATAL EXCEPTION|Fatal signal" "$REPORT_DIR/logcat.txt"; then
-              echo "FreshCart Cloud QA reported a fatal Android runtime error."
-              exit 1
-            fi
-
+            adb shell pidof com.cetechnologies.freshcart.cloudqa | tee "reports/api-${{ matrix.api-level }}/process.txt"
+            test -s "reports/api-${{ matrix.api-level }}/process.txt"
+            adb exec-out screencap -p > "reports/api-${{ matrix.api-level }}/screenshot.png"
+            adb shell dumpsys activity activities > "reports/api-${{ matrix.api-level }}/activities.txt"
+            adb logcat -d -t 2000 > "reports/api-${{ matrix.api-level }}/logcat.txt"
+            ! grep -E "FATAL EXCEPTION|Fatal signal" "reports/api-${{ matrix.api-level }}/logcat.txt"
             echo "FreshCart Cloud QA passed instrumentation, launched and remained alive on Android API ${{ matrix.api-level }}."
 
       - name: Upload emulator evidence, test results and installable QA APK

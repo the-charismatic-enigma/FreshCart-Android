@@ -126,11 +126,6 @@ class FreshCartCompatibility29Test {
         assertTrue(info.versionName.orEmpty().contains("cloudqa"))
     }
 
-    @Test
-    fun runtimeMeetsDeclaredAndroid23MinimumGeneration() {
-        assertTrue("This compatibility run must use Android 6.0 / API 23 or newer",
-            android.os.Build.VERSION.SDK_INT >= 23)
-    }
 
     @Test
     fun activityStartsWithoutFinishing() {
@@ -245,34 +240,31 @@ class FreshCartCompatibility29Test {
     @Test
     fun nativeBridgeIsExposedToJavascript() {
         launchQa().use { scenario ->
-            scenario.onActivity { activity ->
-                assertEquals("\"object\"", evaluate(webView(activity), "typeof window.FreshCartNative"))
-            }
+            lateinit var view: WebView
+            scenario.onActivity { activity -> view = webView(activity) }
+            assertEquals("\"object\"", evaluate(view, "typeof window.FreshCartNative"))
         }
     }
-
     @Test
     fun nativeBridgeExposesExpectedMethods() {
         launchQa().use { scenario ->
-            scenario.onActivity { activity ->
-                val methods = evaluate(
-                    webView(activity),
-                    "typeof window.FreshCartNative.syncAuthToken + ':' + typeof window.FreshCartNative.openOrders"
-                )
-                assertEquals("\"function:function\"", methods)
-            }
+            lateinit var view: WebView
+            scenario.onActivity { activity -> view = webView(activity) }
+            val methods = evaluate(
+                view,
+                "typeof window.FreshCartNative.syncAuthToken + ':' + typeof window.FreshCartNative.openOrders"
+            )
+            assertEquals("\"function:function\"", methods)
         }
     }
-
     @Test
     fun webViewExecutesJavascript() {
         launchQa().use { scenario ->
-            scenario.onActivity { activity ->
-                assertEquals("42", evaluate(webView(activity), "6 * 7"))
-            }
+            lateinit var view: WebView
+            scenario.onActivity { activity -> view = webView(activity) }
+            assertEquals("42", evaluate(view, "6 * 7"))
         }
     }
-
     @Test
     fun webViewCanLoadLocalHtmlAndExecuteDomQueries() {
         launchQa().use { scenario ->

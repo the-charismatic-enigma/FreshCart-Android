@@ -28,9 +28,22 @@ jobs:
           "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
       - uses: gradle/actions/setup-gradle@v4
       - name: Build debug and isolated Cloud QA APKs
+        shell: bash
         run: |
+          set -o pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug assembleQa testQaUnitTest --no-daemon
+          ./gradlew assembleDebug assembleQa testQaUnitTest --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+      - name: Upload Gradle failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-Android-build-diagnostics
+          path: |
+            gradle-build.log
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 30
       - name: Upload existing Recovery 2 debug APK
         uses: actions/upload-artifact@v4
         with:

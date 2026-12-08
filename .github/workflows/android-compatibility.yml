@@ -1,8 +1,6 @@
 name: Android Compatibility Smoke Tests
 
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

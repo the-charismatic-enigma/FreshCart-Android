@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.WebChromeClient
@@ -138,7 +139,8 @@ class FreshCartCompatibility29Test {
     fun activityUsesFreshCartStatusBarColor() {
         launchQa().use { scenario ->
             scenario.onActivity { activity ->
-                assertEquals(Color.rgb(16, 37, 27), activity.window.statusBarColor)
+                val expected = if (Build.VERSION.SDK_INT >= 35) Color.TRANSPARENT else Color.rgb(16, 37, 27)
+                assertEquals(expected, activity.window.statusBarColor)
             }
         }
     }
@@ -147,7 +149,8 @@ class FreshCartCompatibility29Test {
     fun activityUsesFreshCartNavigationBarColor() {
         launchQa().use { scenario ->
             scenario.onActivity { activity ->
-                assertEquals(Color.rgb(16, 37, 27), activity.window.navigationBarColor)
+                val expected = if (Build.VERSION.SDK_INT >= 35) Color.TRANSPARENT else Color.rgb(16, 37, 27)
+                assertEquals(expected, activity.window.navigationBarColor)
             }
         }
     }

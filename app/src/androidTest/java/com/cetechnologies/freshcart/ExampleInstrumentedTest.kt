@@ -2,8 +2,6 @@ package com.cetechnologies.freshcart
 
 import android.content.Intent
 import android.view.ViewGroup
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -16,7 +14,6 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.io.ByteArrayInputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -49,15 +46,6 @@ class ExampleInstrumentedTest {
                 val content = activity.findViewById<ViewGroup>(android.R.id.content)
                 val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
                 webView.webViewClient = object : WebViewClient() {
-                    override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
-                        val path = request?.url?.path ?: return null
-                        val html = when (path) {
-                            "/one" -> "<html><body>page one</body></html>"
-                            "/two" -> "<html><body>page two</body></html>"
-                            else -> return null
-                        }
-                        return WebResourceResponse("text/html", "UTF-8", ByteArrayInputStream(html.toByteArray()))
-                    }
                     override fun onPageFinished(view: WebView?, url: String?) {
                         when (url) {
                             "$origin/one" -> firstLoaded.countDown()
@@ -65,13 +53,17 @@ class ExampleInstrumentedTest {
                         }
                     }
                 }
-                webView.loadUrl("$origin/one")
+                webView.loadDataWithBaseURL(
+                    "$origin/one", "<html><body>page one</body></html>", "text/html", "UTF-8", null
+                )
             }
             assertTrue("First local WebView page did not load", firstLoaded.await(10, TimeUnit.SECONDS))
             scenario.onActivity { activity ->
                 val content = activity.findViewById<ViewGroup>(android.R.id.content)
                 val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
-                webView.loadUrl("$origin/two")
+                webView.loadDataWithBaseURL(
+                    "$origin/two", "<html><body>page two</body></html>", "text/html", "UTF-8", null
+                )
             }
             assertTrue("Second local WebView page did not load", secondLoaded.await(10, TimeUnit.SECONDS))
             scenario.onActivity { activity ->

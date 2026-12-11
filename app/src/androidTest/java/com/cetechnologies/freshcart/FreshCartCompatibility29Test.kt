@@ -31,7 +31,7 @@ import java.util.concurrent.atomic.AtomicReference
 
 /**
  * 25 additional, independent compatibility checks.
- * Together with the four existing instrumentation tests, this makes 29 tests.
+ * Together with five supporting instrumentation tests, this makes 30 tests.
  */
 @RunWith(AndroidJUnit4::class)
 class FreshCartCompatibility29Test {

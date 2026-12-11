@@ -39,3 +39,24 @@
 ## Cost and safety
 
 No billing settings were changed and no paid service was started. The alternative pipeline is configuration only until the repository owner supplies the required service configuration. The production app, website, orders, and user data were not changed by this QA work.
+
+
+## Offline source-audit result (December 11, 2026)
+
+**<span>PASS — source-level checks only</span>**
+
+The new reproducible guard at `tools/verify_android_compatibility_source.py` was checked against the current QA-branch source in this review. The checks confirmed:
+
+- 25 methods in `FreshCartCompatibility29Test.kt`.
+- 3 methods in `ExampleInstrumentedTest.kt`.
+- 1 method in `MainActivityCompatibilityTest.kt`.
+- 29 test methods total, with all 25 expected compatibility test names present.
+- Native Back code contains cart-overlay handling, product/detail overlay handling, and WebView history fallback.
+- Cloud QA uses a separate `.cloudqa` application ID suffix and the QA build type is selected for instrumentation tests.
+
+This is a genuine source audit, not a Gradle build or emulator run. The script is committed so the same checks can be rerun offline with Python 3 from the repository root:
+
+```bash
+python tools/verify_android_compatibility_source.py
+```
+

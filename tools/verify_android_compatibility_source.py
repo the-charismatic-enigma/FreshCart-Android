@@ -46,7 +46,6 @@ REQUIRED_COMPATIBILITY_TESTS = {
     "webViewExecutesJavascript",
     "webViewCanLoadLocalHtmlAndExecuteDomQueries",
     "webViewCanReadAndWriteDomStorage",
-    "systemBackClosesProductDetailOverlayWithoutExitingActivity",
 }
 
 
@@ -72,6 +71,10 @@ def main() -> int:
     found = set(re.findall(r"@Test\s+fun\s+(\w+)", texts["compatibility"]))
     missing = REQUIRED_COMPATIBILITY_TESTS - found
     require(not missing, "all 25 named compatibility checks are present" if not missing else f"missing checks: {sorted(missing)}")
+
+    example_methods = set(re.findall(r"@Test\\s+fun\\s+(\\w+)", texts["example"]))
+    require("systemBackClosesProductDetailOverlayWithoutExitingActivity" in example_methods,
+            "product-detail overlay Back regression test is present")
 
     main_activity = MAIN_ACTIVITY.read_text(encoding="utf-8")
     require("#cart-overlay.active" in main_activity and "close-cart" in main_activity,

@@ -19,7 +19,7 @@ SOURCES = {
 MAIN_ACTIVITY = ROOT / "app/src/main/java/com/cetechnologies/freshcart/MainActivity.kt"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-EXPECTED_COUNTS = {"compatibility": 25, "example": 3, "activity": 1}
+EXPECTED_COUNTS = {"compatibility": 25, "example": 4, "activity": 1}
 REQUIRED_COMPATIBILITY_TESTS = {
     "appTargetsAndroid36",
     "appDeclaresInternetPermission",
@@ -46,6 +46,7 @@ REQUIRED_COMPATIBILITY_TESTS = {
     "webViewExecutesJavascript",
     "webViewCanLoadLocalHtmlAndExecuteDomQueries",
     "webViewCanReadAndWriteDomStorage",
+    "systemBackClosesProductDetailOverlayWithoutExitingActivity",
 }
 
 
@@ -66,7 +67,7 @@ def main() -> int:
         require(counts[key] == expected, f"{key}: {counts[key]} @Test methods (expected {expected})")
 
     total = sum(counts.values())
-    require(total == 29, f"total instrumentation test methods: {total}")
+    require(total == 30, f"total instrumentation test methods: {total}")
 
     found = set(re.findall(r"@Test\s+fun\s+(\w+)", texts["compatibility"]))
     missing = REQUIRED_COMPATIBILITY_TESTS - found

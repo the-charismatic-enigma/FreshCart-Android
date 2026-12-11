@@ -38,7 +38,7 @@ workflows:
       - name: Install Google Cloud CLI and authenticate
         script: |
           set -euo pipefail
-          brew install --cask google-cloud-sdk
+          brew install --cask gcloud-cli
           KEY_FILE="$CM_BUILD_DIR/firebase-testlab-service-account.json"
           trap 'rm -f "$KEY_FILE"' EXIT
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$KEY_FILE"

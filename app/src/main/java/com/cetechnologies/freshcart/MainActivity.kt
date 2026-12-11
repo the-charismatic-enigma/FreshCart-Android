@@ -27,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
@@ -37,6 +38,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
+    private var isQaTestMode = false
     private var startupProbeId = 0L
     private val startupHandler = Handler(Looper.getMainLooper())
     private val startupRetry = Runnable {
@@ -88,6 +90,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        isQaTestMode = intent.getBooleanExtra(EXTRA_QA_TEST_MODE, false)
         window.statusBarColor = Color.rgb(16, 37, 27)
         window.navigationBarColor = Color.rgb(16, 37, 27)
 
@@ -159,6 +162,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (isQaTestMode) return
                     startupProbeId += 1
                     val probeId = startupProbeId
                     view?.evaluateJavascript(
@@ -289,13 +293,67 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(root)
 
+        // Handle in-page drawers/dialogs before WebView history. The shopping bag
+        // is a JavaScript overlay, not a browser-history entry; without this check
+        // Android Back can exit the Activity while the bag is open.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!this@MainActivity::webView.isInitialized) {
+                    finish()
+                    return
+                }
+
+                webView.evaluateJavascript(
+                    """
+                    (function() {
+                        var cart = document.querySelector('#cart-overlay.active');
+                        if (cart) {
+                            var close = document.getElementById('close-cart');
+                            if (close) close.click();
+                            else {
+                                cart.classList.remove('active');
+                                document.body.classList.remove('fc-cart-open');
+                                cart.setAttribute('aria-hidden', 'true');
+                            }
+                            return true;
+                        }
+
+                        var modal = document.querySelector('.fc-v3-overlay.active');
+                        if (modal) {
+                            modal.classList.remove('active');
+                            return true;
+                        }
+
+                        return false;
+                    })();
+                    """.trimIndent()
+                ) { result ->
+                    if (result == "true") return@evaluateJavascript
+
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        // Preserve normal Activity exit only when no overlay or page
+                        // history can consume the Back action.
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        })
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             ServiceWorkerController.getInstance().serviceWorkerWebSettings.cacheMode =
                 WebSettings.LOAD_NO_CACHE
         }
 
-        webView.loadUrl(HOME_URL)
-        requestNotificationPermissionIfNeeded()
+        // Instrumentation tests use a local WebView document so legacy Android WebView
+        // providers are not held idle by live network requests or startup retries.
+        if (!isQaTestMode) {
+            webView.loadUrl(HOME_URL)
+            requestNotificationPermissionIfNeeded()
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -341,16 +399,8 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
-
     companion object {
+        const val EXTRA_QA_TEST_MODE = "com.cetechnologies.freshcart.EXTRA_QA_TEST_MODE"
         private const val HOME_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev"
     }
 }

@@ -72,7 +72,7 @@ def main() -> int:
     missing = REQUIRED_COMPATIBILITY_TESTS - found
     require(not missing, "all 25 named compatibility checks are present" if not missing else f"missing checks: {sorted(missing)}")
 
-    example_methods = set(re.findall(r"@Test\\s+fun\\s+(\\w+)", texts["example"]))
+    example_methods = set(re.findall(r"@Test\s+fun\s+(\w+)", texts["example"]))
     require("systemBackClosesProductDetailOverlayWithoutExitingActivity" in example_methods,
             "product-detail overlay Back regression test is present")
 

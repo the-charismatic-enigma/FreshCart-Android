@@ -60,7 +60,7 @@ workflows:
             --test app/build/outputs/apk/androidTest/qa/app-qa-androidTest.apk \
             --device model=Pixel2,version=29,locale=en,orientation=portrait \
             --timeout 20m \
-            --client-details matrixLabel="FreshCart Android 29 compatibility - 29 instrumentation tests"
+            --client-details matrixLabel="FreshCart Android compatibility - 30 instrumentation tests"
 
     artifacts:
       - app/build/outputs/apk/qa/app-qa.apk

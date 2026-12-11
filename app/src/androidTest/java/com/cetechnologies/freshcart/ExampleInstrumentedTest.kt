@@ -91,6 +91,49 @@ class ExampleInstrumentedTest {
     }
 
     @Test
+    fun systemBackClosesProductDetailOverlayWithoutExitingActivity() {
+        val pageLoaded = CountDownLatch(1)
+        val overlayState = AtomicReference<String?>()
+        val backFinished = CountDownLatch(1)
+        val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
+            .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
+        val scenario = ActivityScenario.launch<MainActivity>(launchIntent)
+        try {
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
+                webView.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) { pageLoaded.countDown() }
+                }
+                webView.loadDataWithBaseURL(
+                    "https://qa.freshcart.invalid/",
+                    """<html><body><div id="fc-product-modal" class="fc-v3-overlay active"><section>Product details</section></div></body></html>""",
+                    "text/html", "UTF-8", null
+                )
+            }
+            assertTrue("Local product detail page did not load", pageLoaded.await(10, TimeUnit.SECONDS))
+            scenario.onActivity { activity ->
+                val content = activity.findViewById<ViewGroup>(android.R.id.content)
+                val webView = (content.getChildAt(0) as FrameLayout).getChildAt(0) as WebView
+                activity.onBackPressedDispatcher.onBackPressed()
+                webView.postDelayed({
+                    webView.evaluateJavascript("document.getElementById('fc-product-modal').classList.contains('active')") {
+                        overlayState.set(it)
+                        backFinished.countDown()
+                    }
+                }, 500)
+            }
+            assertTrue("Back did not complete product overlay handling", backFinished.await(10, TimeUnit.SECONDS))
+            assertEquals("false", overlayState.get())
+            scenario.onActivity { activity ->
+                assertFalse("Back must close product details, not finish FreshCart", activity.isFinishing)
+            }
+        } finally {
+            scenario.close()
+        }
+    }
+
+    @Test
     fun systemBackClosesCartOverlayWithoutExitingActivity() {
         val pageLoaded = CountDownLatch(1)
         val cartState = AtomicReference<String?>()

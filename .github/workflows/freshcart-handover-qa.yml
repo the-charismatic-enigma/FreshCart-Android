@@ -17,20 +17,26 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Java 25
+      - name: Set up Java 17 for Android SDK tools
         uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: "25"
+          java-version: "17"
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v4
 
       - name: Install Android 36 SDK
-        shell: pwsh
+        shell: powershell
         run: |
           sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Set up Java 25 for Gradle
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
 
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -128,7 +134,7 @@ jobs:
 
       - name: Run Android lint, unit tests and build isolated QA APK
         id: qa_build
-        shell: pwsh
+        shell: powershell
         run: |
           .\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace 2>&1 | Tee-Object -FilePath gradle-build.log
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

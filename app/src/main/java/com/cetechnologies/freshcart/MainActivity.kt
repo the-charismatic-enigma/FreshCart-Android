@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        migrateLegacyToken()
         isQaTestMode = intent.getBooleanExtra(EXTRA_QA_TEST_MODE, false)
         window.statusBarColor = Color.rgb(16, 37, 27)
         window.navigationBarColor = Color.rgb(16, 37, 27)
@@ -342,6 +343,22 @@ class MainActivity : AppCompatActivity() {
 
     private var nativeBridgeAvailable = false
 
+    private fun migrateLegacyToken() {
+        val legacyPreferences = getSharedPreferences(LEGACY_PREFERENCES, MODE_PRIVATE)
+        val legacyToken = legacyPreferences.getString(LEGACY_TOKEN_KEY, null) ?: return
+        try {
+            if (legacyToken.isNotBlank()) {
+                SecureTokenStore.save(applicationContext, legacyToken)
+                OrderNotificationWorker.schedule(this)
+            }
+        } catch (error: Exception) {
+            android.util.Log.e("FreshCartBridge", "Unable to migrate previous session token", error)
+        } finally {
+            // Always remove the old plaintext value, even if encryption fails.
+            legacyPreferences.edit().remove(LEGACY_TOKEN_KEY).apply()
+        }
+    }
+
     private fun installSecureBridge() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             statusTitle.text = "Update Android System WebView"
@@ -466,6 +483,8 @@ class MainActivity : AppCompatActivity() {
         const val EXTRA_QA_TEST_MODE = "com.cetechnologies.freshcart.EXTRA_QA_TEST_MODE"
         private const val HOME_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev"
         private const val MAX_AUTH_TOKEN_LENGTH = 8192
+        private const val LEGACY_PREFERENCES = "freshcart_notifications"
+        private const val LEGACY_TOKEN_KEY = "auth_token"
         private val TRUSTED_HOSTS = setOf("freshcart-gateway.vidhukrishna3615.workers.dev")
         private val TRUSTED_ORIGIN_RULES = setOf("https://freshcart-gateway.vidhukrishna3615.workers.dev")
     }

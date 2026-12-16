@@ -184,19 +184,40 @@ jobs:
         if: always() && steps.qa_build.outcome == 'success'
         shell: powershell
         run: |
+          $ErrorActionPreference = "Stop"
           $Apk = "app/build/outputs/apk/qa/app-qa.apk"
-          if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK was not created." }
-          $BuildTools = Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
-          $ApkSigner = Join-Path $BuildTools "apksigner.bat"
-          $Aapt = Join-Path $BuildTools "aapt.exe"
-          & $ApkSigner verify --verbose --print-certs $Apk 2>&1 | Tee-Object -FilePath apk-signature.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $Aapt dump badging $Apk 2>&1 | Tee-Object -FilePath apk-metadata.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa'")) { throw "Unexpected APK application ID." }
-          $Hash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
-          "$Hash  $Apk" | Set-Content -Path checksums.sha256 -Encoding ascii
-          @"
+          "Starting QA APK verification." | Set-Content -Path apk-verification.log
+          try {
+            if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK was not created." }
+            $BuildTools = Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
+            $ApkSigner = Join-Path $BuildTools "apksigner.bat"
+            $Aapt = Join-Path $BuildTools "aapt.exe"
+            if (-not (Test-Path $ApkSigner -PathType Leaf)) { throw "apksigner.bat missing: $ApkSigner" }
+            if (-not (Test-Path $Aapt -PathType Leaf)) { throw "aapt.exe missing: $Aapt" }
+
+            # Android SDK build-tools are most reliably run on the JDK 17
+            # installed in the earlier setup step, not Gradle's JDK 25.
+            if ($env:JAVA_HOME_17_X64 -and (Test-Path $env:JAVA_HOME_17_X64)) {
+              $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+              $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+            }
+            "JAVA_HOME=$env:JAVA_HOME" | Add-Content apk-verification.log
+            & $env:JAVA_HOME\bin\java.exe -version 2>&1 | Out-File -Append apk-verification.log
+            & $ApkSigner verify --verbose --print-certs $Apk *> apk-signature.txt
+            $SignerExit = $LASTEXITCODE
+            Get-Content apk-signature.txt | Add-Content apk-verification.log
+            if ($SignerExit -ne 0) { throw "apksigner verify failed with exit code $SignerExit." }
+
+            & $Aapt dump badging $Apk *> apk-metadata.txt
+            $AaptExit = $LASTEXITCODE
+            Get-Content apk-metadata.txt | Add-Content apk-verification.log
+            if ($AaptExit -ne 0) { throw "aapt dump badging failed with exit code $AaptExit." }
+            if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa'")) {
+              throw "Unexpected APK application ID. Expected com.cetechnologies.freshcart.cloudqa."
+            }
+            $Hash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
+            "$Hash  $Apk" | Set-Content -Path checksums.sha256 -Encoding ascii
+            @"
           FreshCart Cloud QA — controlled demo build
 
           This is a QA-only Android build. Install only on a test device.
@@ -205,6 +226,11 @@ jobs:
           Checkout and order statuses are simulations; no real fulfilment occurs.
           This is not a Play Store release.
           "@ | Set-Content -Path handover-instructions.txt -Encoding utf8
+            "APK signature, package identity and SHA-256 verification passed." | Add-Content apk-verification.log
+          } catch {
+            ("VERIFICATION FAILURE: " + $_.Exception.Message) | Add-Content apk-verification.log
+            throw
+          }
 
       - name: Upload QA APK and full diagnostics
         if: always()
@@ -219,6 +245,7 @@ jobs:
             checksums.sha256
             apk-signature.txt
             apk-metadata.txt
+            apk-verification.log
             gradle-build.log
             app/build/reports/
             app/build/test-results/

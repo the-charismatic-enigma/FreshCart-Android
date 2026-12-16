@@ -1,0 +1,186 @@
+name: FreshCart Handover QA
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - ".github/workflows/freshcart-handover-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  handover-qa:
+    name: Security audit, Android QA build and artifact verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Install Android 36 SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
+          test -x "$SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Static handover security audit
+        id: audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+
+          main = Path("app/src/main/java/com/cetechnologies/freshcart/MainActivity.kt").read_text(encoding="utf-8")
+          manifest = Path("app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          backup = Path("app/src/main/res/xml/backup_rules.xml").read_text(encoding="utf-8")
+          extraction = Path("app/src/main/res/xml/data_extraction_rules.xml").read_text(encoding="utf-8")
+          gradle = Path("app/build.gradle.kts").read_text(encoding="utf-8")
+
+          blockers = []
+          warnings = []
+          checks = []
+
+          has_bridge = "addJavascriptInterface" in main
+          has_navigation_callback = "shouldOverrideUrlLoading" in main
+          has_allowlist = any(x in main for x in ("isTrustedHost", "TRUSTED_HOSTS", "ALLOWED_HOSTS", "allowedHosts"))
+          if has_bridge and not (has_navigation_callback and has_allowlist):
+              blockers.append("WebView exposes a JavaScript bridge without a detected trusted-host navigation allowlist.")
+          checks.append(("WebView bridge origin restriction", "PASS" if not has_bridge or (has_navigation_callback and has_allowlist) else "BLOCKER"))
+
+          plain_token = '.putString("auth_token"' in main or '.putString(KEY_TOKEN' in main
+          if plain_token:
+              blockers.append("Authentication token is persisted in ordinary SharedPreferences; use protected storage or avoid persistence.")
+          checks.append(("Authentication token storage", "BLOCKER" if plain_token else "REVIEW"))
+
+          backup_enabled = 'android:allowBackup="true"' in manifest
+          has_pref_exclusion = ("domain=\"sharedpref\" path=\"freshcart_notifications.xml\"" in backup or
+                                "domain=\"sharedpref\" path=\"freshcart_notifications.xml\"" in extraction)
+          if backup_enabled and plain_token and not has_pref_exclusion:
+              blockers.append("App backup is enabled and no exclusion for freshcart_notifications.xml was detected.")
+          checks.append(("Backup exclusion for notification preferences", "PASS" if not (backup_enabled and plain_token and not has_pref_exclusion) else "BLOCKER"))
+
+          cleartext = 'android:usesCleartextTraffic="true"' in manifest
+          checks.append(("Cleartext traffic explicitly enabled", "BLOCKER" if cleartext else "PASS"))
+          if cleartext:
+              blockers.append("Manifest explicitly enables cleartext network traffic.")
+
+          release_signing = "signingConfig" in gradle
+          checks.append(("Release signing configuration", "CONFIGURED" if release_signing else "NOT CONFIGURED — QA APK only"))
+          if not release_signing:
+              warnings.append("No release signing configuration detected. This workflow intentionally builds the QA variant, not a distributable release APK.")
+
+          report = [
+              "# FreshCart Handover QA Report",
+              "",
+              "This report is an automated static preflight, not a penetration test or proof of production readiness.",
+              "",
+              "## Checks",
+              "",
+              "| Check | Result |",
+              "|---|---|",
+          ]
+          report += [f"| {name} | {result} |" for name, result in checks]
+          report += ["", "## Release blockers", ""]
+          report += [f"- {item}" for item in blockers] or ["- None detected by these static checks."]
+          report += ["", "## Warnings", ""]
+          report += [f"- {item}" for item in warnings] or ["- None."]
+          report += ["", "## Scope", "", "- Demo/test mode only; use synthetic accounts and data.", "- No real payments, customer data, or fulfilment.", "- The QA APK is separately identified and is not a Play Store or production release.", ""]
+          Path("handover-report.md").write_text("\n".join(report), encoding="utf-8")
+          Path("handover-blockers.txt").write_text("\n".join(blockers) if blockers else "No static blockers detected.", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"blockers={'true' if blockers else 'false'}\n")
+          print("\n".join(report))
+          PY
+
+      - name: Run Android lint, unit tests and build isolated QA APK
+        id: qa_build
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew lintQa testQaUnitTest assembleQa --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+
+      - name: Verify QA APK identity, signature and checksum
+        id: verify
+        if: always() && steps.qa_build.outcome == 'success'
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/qa/app-qa.apk"
+          test -s "$APK"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
+          AAPT="$SDK_ROOT/build-tools/36.0.0/aapt"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apk-signature.txt
+          "$AAPT" dump badging "$APK" | tee apk-metadata.txt
+          grep -q "package: name='com.cetechnologies.freshcart.cloudqa'" apk-metadata.txt
+          sha256sum "$APK" | tee checksums.sha256
+          cat > handover-instructions.txt <<'EOF'
+          FreshCart Cloud QA — controlled demo build
+
+          This is a QA-only Android build. Install only on a test device.
+          Use synthetic test accounts and sample data.
+          Do not enter real customer information or payment details.
+          Checkout and order statuses are simulations; no real fulfilment occurs.
+          This is not a Play Store release.
+          EOF
+
+      - name: Upload QA APK and full diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-Handover-QA
+          path: |
+            app/build/outputs/apk/qa/app-qa.apk
+            handover-report.md
+            handover-blockers.txt
+            handover-instructions.txt
+            checksums.sha256
+            apk-signature.txt
+            apk-metadata.txt
+            gradle-build.log
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce handover gate
+        if: always()
+        shell: bash
+        env:
+          AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}
+          BUILD_OUTCOME: ${{ steps.qa_build.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+        run: |
+          if [ "$BUILD_OUTCOME" != "success" ]; then
+            echo "::error::Android lint, tests, or QA build did not pass."
+            exit 1
+          fi
+          if [ "$VERIFY_OUTCOME" != "success" ]; then
+            echo "::error::QA APK signature or metadata verification did not pass."
+            exit 1
+          fi
+          if [ "$AUDIT_BLOCKERS" = "true" ]; then
+            echo "::error::Static security blockers remain. QA artifact is for controlled testing only; handover is blocked."
+            exit 1
+          fi
+          echo "Static checks and QA artifact verification passed."

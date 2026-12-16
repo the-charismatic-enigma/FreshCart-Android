@@ -2,6 +2,8 @@ name: FreshCart Handover QA
 
 on:
   workflow_dispatch:
+  push:
+    branches: [automation/freshcart-handover-pipeline-v1]
   pull_request:
     branches: [fix/android16-back-navigation-v1]
     paths:

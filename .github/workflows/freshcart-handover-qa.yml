@@ -52,6 +52,9 @@ jobs:
           import os
 
           main = Path("app/src/main/java/com/cetechnologies/freshcart/MainActivity.kt").read_text(encoding="utf-8")
+          worker = Path("app/src/main/java/com/cetechnologies/freshcart/OrderNotificationWorker.kt").read_text(encoding="utf-8")
+          activity = Path("app/src/main/java/com/cetechnologies/freshcart/PremiumOrdersActivity.kt").read_text(encoding="utf-8")
+          secure_store = Path("app/src/main/java/com/cetechnologies/freshcart/SecureTokenStore.kt").read_text(encoding="utf-8")
           manifest = Path("app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
           backup = Path("app/src/main/res/xml/backup_rules.xml").read_text(encoding="utf-8")
           extraction = Path("app/src/main/res/xml/data_extraction_rules.xml").read_text(encoding="utf-8")
@@ -61,24 +64,34 @@ jobs:
           warnings = []
           checks = []
 
-          has_bridge = "addJavascriptInterface" in main
-          has_navigation_callback = "shouldOverrideUrlLoading" in main
-          has_allowlist = any(x in main for x in ("isTrustedHost", "TRUSTED_HOSTS", "ALLOWED_HOSTS", "allowedHosts"))
-          if has_bridge and not (has_navigation_callback and has_allowlist):
-              blockers.append("WebView exposes a JavaScript bridge without a detected trusted-host navigation allowlist.")
-          checks.append(("WebView bridge origin restriction", "PASS" if not has_bridge or (has_navigation_callback and has_allowlist) else "BLOCKER"))
+          legacy_bridge = "addJavascriptInterface" in main
+          message_bridge = "WebViewCompat.addWebMessageListener" in main
+          trusted_origin = all(x in main for x in ("TRUSTED_ORIGIN_RULES", "TRUSTED_HOSTS", "sourceOrigin", "isMainFrame"))
+          navigation_guard = "shouldOverrideUrlLoading" in main and "isTrustedUrl" in main
+          bridge_ok = not legacy_bridge and message_bridge and trusted_origin and navigation_guard
+          if not bridge_ok:
+              blockers.append("WebView bridge must use origin-restricted WebMessageListener, verify the main-frame source origin, and block untrusted top-level navigation.")
+          checks.append(("WebView bridge and trusted-origin enforcement", "PASS" if bridge_ok else "BLOCKER"))
 
-          plain_token = '.putString("auth_token"' in main or '.putString(KEY_TOKEN' in main
-          if plain_token:
-              blockers.append("Authentication token is persisted in ordinary SharedPreferences; use protected storage or avoid persistence.")
-          checks.append(("Authentication token storage", "BLOCKER" if plain_token else "REVIEW"))
+          plain_token = ('putString("auth_token"' in main or 'putString(KEY_TOKEN' in worker or
+                         'getString(KEY_TOKEN' in worker or 'EXTRA_TOKEN' in activity)
+          keystore_ok = ("AndroidKeyStore" in secure_store and "AES/GCM/NoPadding" in secure_store and
+                         "SecureTokenStore.save" in main and "SecureTokenStore.read" in worker and
+                         "SecureTokenStore.read" in activity)
+          token_ok = not plain_token and keystore_ok
+          if not token_ok:
+              blockers.append("Session token must be encrypted with an Android Keystore-backed key and must not be stored or passed in plain preferences/intents.")
+          checks.append(("Android Keystore-backed session-token storage", "PASS" if token_ok else "BLOCKER"))
 
           backup_enabled = 'android:allowBackup="true"' in manifest
-          has_pref_exclusion = ("domain=\"sharedpref\" path=\"freshcart_notifications.xml\"" in backup or
-                                "domain=\"sharedpref\" path=\"freshcart_notifications.xml\"" in extraction)
-          if backup_enabled and plain_token and not has_pref_exclusion:
-              blockers.append("App backup is enabled and no exclusion for freshcart_notifications.xml was detected.")
-          checks.append(("Backup exclusion for notification preferences", "PASS" if not (backup_enabled and plain_token and not has_pref_exclusion) else "BLOCKER"))
+          secure_backup_excluded = ('path="freshcart_secure_tokens.xml"' in backup and
+                                    'path="freshcart_secure_tokens.xml"' in extraction)
+          status_backup_excluded = ('path="freshcart_notifications.xml"' in backup and
+                                    'path="freshcart_notifications.xml"' in extraction)
+          backup_ok = not backup_enabled or (secure_backup_excluded and status_backup_excluded)
+          if not backup_ok:
+              blockers.append("Sensitive FreshCart preferences must be excluded from legacy backup, cloud backup and device transfer.")
+          checks.append(("Private preference backup exclusions", "PASS" if backup_ok else "BLOCKER"))
 
           cleartext = 'android:usesCleartextTraffic="true"' in manifest
           checks.append(("Cleartext traffic explicitly enabled", "BLOCKER" if cleartext else "PASS"))

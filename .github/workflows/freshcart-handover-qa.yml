@@ -23,14 +23,31 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-
-      - name: Install Android 36 SDK
+      - name: Install Android SDK command-line tools
         shell: powershell
         run: |
-          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $ErrorActionPreference = "Stop"
+          $SdkRoot = Join-Path $env:RUNNER_TEMP "freshcart-android-sdk"
+          $ToolsRoot = Join-Path $SdkRoot "cmdline-tools"
+          $Latest = Join-Path $ToolsRoot "latest"
+          $Zip = Join-Path $env:RUNNER_TEMP "android-commandline-tools.zip"
+          New-Item -ItemType Directory -Force -Path $ToolsRoot | Out-Null
+          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/commandlinetools-win-15859902_latest.zip" -OutFile $Zip
+          $Extract = Join-Path $env:RUNNER_TEMP "android-commandline-tools-extract"
+          if (Test-Path $Extract) { Remove-Item $Extract -Recurse -Force }
+          Expand-Archive -LiteralPath $Zip -DestinationPath $Extract -Force
+          Move-Item -LiteralPath (Join-Path $Extract "cmdline-tools") -Destination $Latest
+          Remove-Item $Zip -Force
+          "ANDROID_HOME=$SdkRoot" | Add-Content $env:GITHUB_ENV
+          "ANDROID_SDK_ROOT=$SdkRoot" | Add-Content $env:GITHUB_ENV
+          "$Latest\bin" | Add-Content $env:GITHUB_PATH
+          "$SdkRoot\platform-tools" | Add-Content $env:GITHUB_PATH
+          $SdkManager = Join-Path $Latest "bin\sdkmanager.bat"
+          1..10 | ForEach-Object { "y" } | & $SdkManager --licenses
+          if ($LASTEXITCODE -ne 0) { throw "Android SDK license acceptance failed." }
+          & $SdkManager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          if ($LASTEXITCODE -ne 0) { throw "Android SDK package installation failed." }
+          Write-Host "Android SDK installed at $SdkRoot"
 
       - name: Set up Java 25 for Gradle
         uses: actions/setup-java@v5
@@ -40,6 +57,13 @@ jobs:
 
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Add Git Bash to PATH
+        shell: powershell
+        run: |
+          $GitBin = "C:\Program Files\Git\bin"
+          if (-not (Test-Path (Join-Path $GitBin "bash.exe"))) { throw "Git Bash was not found at $GitBin." }
+          $GitBin | Add-Content $env:GITHUB_PATH
 
       - name: Static handover security audit
         id: audit
@@ -142,7 +166,7 @@ jobs:
       - name: Verify QA APK identity, signature and checksum
         id: verify
         if: always() && steps.qa_build.outcome == 'success'
-        shell: pwsh
+        shell: powershell
         run: |
           $Apk = "app/build/outputs/apk/qa/app-qa.apk"
           if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK was not created." }
@@ -187,7 +211,7 @@ jobs:
 
       - name: Enforce handover gate
         if: always()
-        shell: bash
+        shell: powershell
         env:
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}

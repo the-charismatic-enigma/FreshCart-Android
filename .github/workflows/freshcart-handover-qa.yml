@@ -23,53 +23,44 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android SDK command-line tools
+      - name: Locate preinstalled Android SDK
+        timeout-minutes: 5
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          # Keep the SDK between jobs; RUNNER_TEMP is recreated and caused repeated long downloads.
-          $SdkRoot = Join-Path $env:USERPROFILE ".android\freshcart-sdk"
-          $ToolsRoot = Join-Path $SdkRoot "cmdline-tools"
-          $Latest = Join-Path $ToolsRoot "latest"
-          $SdkManager = Join-Path $Latest "bin\sdkmanager.bat"
-          New-Item -ItemType Directory -Force -Path $ToolsRoot | Out-Null
-          if (-not (Test-Path $SdkManager -PathType Leaf)) {
-            $Zip = Join-Path $env:RUNNER_TEMP "android-commandline-tools.zip"
-            Invoke-WebRequest -Uri "https://dl.google.com/android/repository/commandlinetools-win-15859902_latest.zip" -OutFile $Zip
-            $Extract = Join-Path $env:RUNNER_TEMP "android-commandline-tools-extract"
-            if (Test-Path $Extract) { Remove-Item $Extract -Recurse -Force }
-            Expand-Archive -LiteralPath $Zip -DestinationPath $Extract -Force
-            if (Test-Path $Latest) { Remove-Item $Latest -Recurse -Force }
-            Move-Item -LiteralPath (Join-Path $Extract "cmdline-tools") -Destination $Latest
-            Remove-Item $Zip -Force
+          # Reuse the SDK already installed on this self-hosted Windows machine.
+          # Do not download packages or attempt to accept Google's licence terms in CI.
+          $Candidates = @()
+          if ($env:ANDROID_SDK_ROOT) { $Candidates += $env:ANDROID_SDK_ROOT }
+          if ($env:ANDROID_HOME) { $Candidates += $env:ANDROID_HOME }
+          if ($env:LOCALAPPDATA) { $Candidates += (Join-Path $env:LOCALAPPDATA "Android\Sdk") }
+          $Candidates += (Join-Path $env:USERPROFILE ".android\freshcart-sdk")
+          $SdkRoot = $null
+          foreach ($Candidate in ($Candidates | Select-Object -Unique)) {
+            if (-not (Test-Path $Candidate -PathType Container)) { continue }
+            $RequiredPackages = @(
+              (Join-Path $Candidate "platform-tools\adb.exe"),
+              (Join-Path $Candidate "platforms\android-36\android.jar"),
+              (Join-Path $Candidate "build-tools\36.0.0\aapt.exe"),
+              (Join-Path $Candidate "build-tools\36.0.0\apksigner.bat")
+            )
+            if (@($RequiredPackages | Where-Object { -not (Test-Path $_ -PathType Leaf) }).Count -eq 0) {
+              $SdkRoot = $Candidate
+              break
+            }
+          }
+          if (-not $SdkRoot) {
+            throw "No complete Android SDK (platform 36, build-tools 36.0.0, platform-tools) was found. Install these packages and accept their licences once in Android Studio on this runner, then rerun QA."
           }
           "ANDROID_HOME=$SdkRoot" | Add-Content $env:GITHUB_ENV
           "ANDROID_SDK_ROOT=$SdkRoot" | Add-Content $env:GITHUB_ENV
-          "$Latest\bin" | Add-Content $env:GITHUB_PATH
           "$SdkRoot\platform-tools" | Add-Content $env:GITHUB_PATH
-          # PowerShell 5.1 does not reliably pipe input into .bat programs.
-          # Use a CMD script so sdkmanager receives enough affirmative responses for every licence.
-          $LicenseScript = Join-Path $env:RUNNER_TEMP "accept-freshcart-sdk-licenses.cmd"
-          @"
-          @echo off
-          (
-          for /L %%i in (1,1,30) do echo y
-          ) | call "$SdkManager" --licenses
-          exit /b %ERRORLEVEL%
-          "@ | Set-Content -Path $LicenseScript -Encoding ascii
-          & cmd.exe /d /c $LicenseScript
-          if ($LASTEXITCODE -ne 0) { throw "Android SDK license acceptance failed." }
-          & $SdkManager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
-          if ($LASTEXITCODE -ne 0) { throw "Android SDK package installation failed." }
-          $RequiredPackages = @(
-            (Join-Path $SdkRoot "platform-tools\adb.exe"),
-            (Join-Path $SdkRoot "platforms\android-36\android.jar"),
-            (Join-Path $SdkRoot "build-tools\36.0.0\aapt.exe")
-          )
-          foreach ($PackageFile in $RequiredPackages) {
-            if (-not (Test-Path $PackageFile -PathType Leaf)) { throw "Required Android SDK package is missing: $PackageFile" }
+          "$SdkRoot\build-tools\36.0.0" | Add-Content $env:GITHUB_PATH
+          if (Test-Path (Join-Path $SdkRoot "cmdline-tools\latest\bin")) {
+            (Join-Path $SdkRoot "cmdline-tools\latest\bin") | Add-Content $env:GITHUB_PATH
           }
-          Write-Host "Android SDK installed and verified at $SdkRoot"
+          Write-Host "Reusing complete, preinstalled Android SDK: $SdkRoot"
+          Write-Host "Verified adb, android.jar, aapt and apksigner; no SDK downloads or licence prompts required."
 
       - name: Set up Java 25 for Gradle
         uses: actions/setup-java@v5

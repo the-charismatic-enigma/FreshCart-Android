@@ -27,27 +27,49 @@ jobs:
         shell: powershell
         run: |
           $ErrorActionPreference = "Stop"
-          $SdkRoot = Join-Path $env:RUNNER_TEMP "freshcart-android-sdk"
+          # Keep the SDK between jobs; RUNNER_TEMP is recreated and caused repeated long downloads.
+          $SdkRoot = Join-Path $env:USERPROFILE ".android\freshcart-sdk"
           $ToolsRoot = Join-Path $SdkRoot "cmdline-tools"
           $Latest = Join-Path $ToolsRoot "latest"
-          $Zip = Join-Path $env:RUNNER_TEMP "android-commandline-tools.zip"
+          $SdkManager = Join-Path $Latest "bin\sdkmanager.bat"
           New-Item -ItemType Directory -Force -Path $ToolsRoot | Out-Null
-          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/commandlinetools-win-15859902_latest.zip" -OutFile $Zip
-          $Extract = Join-Path $env:RUNNER_TEMP "android-commandline-tools-extract"
-          if (Test-Path $Extract) { Remove-Item $Extract -Recurse -Force }
-          Expand-Archive -LiteralPath $Zip -DestinationPath $Extract -Force
-          Move-Item -LiteralPath (Join-Path $Extract "cmdline-tools") -Destination $Latest
-          Remove-Item $Zip -Force
+          if (-not (Test-Path $SdkManager -PathType Leaf)) {
+            $Zip = Join-Path $env:RUNNER_TEMP "android-commandline-tools.zip"
+            Invoke-WebRequest -Uri "https://dl.google.com/android/repository/commandlinetools-win-15859902_latest.zip" -OutFile $Zip
+            $Extract = Join-Path $env:RUNNER_TEMP "android-commandline-tools-extract"
+            if (Test-Path $Extract) { Remove-Item $Extract -Recurse -Force }
+            Expand-Archive -LiteralPath $Zip -DestinationPath $Extract -Force
+            if (Test-Path $Latest) { Remove-Item $Latest -Recurse -Force }
+            Move-Item -LiteralPath (Join-Path $Extract "cmdline-tools") -Destination $Latest
+            Remove-Item $Zip -Force
+          }
           "ANDROID_HOME=$SdkRoot" | Add-Content $env:GITHUB_ENV
           "ANDROID_SDK_ROOT=$SdkRoot" | Add-Content $env:GITHUB_ENV
           "$Latest\bin" | Add-Content $env:GITHUB_PATH
           "$SdkRoot\platform-tools" | Add-Content $env:GITHUB_PATH
-          $SdkManager = Join-Path $Latest "bin\sdkmanager.bat"
-          1..10 | ForEach-Object { "y" } | & $SdkManager --licenses
+          # PowerShell 5.1 does not reliably pipe input into .bat programs.
+          # Use a CMD script so sdkmanager receives enough affirmative responses for every licence.
+          $LicenseScript = Join-Path $env:RUNNER_TEMP "accept-freshcart-sdk-licenses.cmd"
+          @"
+          @echo off
+          (
+          for /L %%i in (1,1,30) do echo y
+          ) | call "$SdkManager" --licenses
+          exit /b %ERRORLEVEL%
+          "@ | Set-Content -Path $LicenseScript -Encoding ascii
+          & cmd.exe /d /c $LicenseScript
           if ($LASTEXITCODE -ne 0) { throw "Android SDK license acceptance failed." }
           & $SdkManager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
           if ($LASTEXITCODE -ne 0) { throw "Android SDK package installation failed." }
-          Write-Host "Android SDK installed at $SdkRoot"
+          $RequiredPackages = @(
+            (Join-Path $SdkRoot "platform-tools\adb.exe"),
+            (Join-Path $SdkRoot "platforms\android-36\android.jar"),
+            (Join-Path $SdkRoot "build-tools\36.0.0\aapt.exe")
+          )
+          foreach ($PackageFile in $RequiredPackages) {
+            if (-not (Test-Path $PackageFile -PathType Leaf)) { throw "Required Android SDK package is missing: $PackageFile" }
+          }
+          Write-Host "Android SDK installed and verified at $SdkRoot"
 
       - name: Set up Java 25 for Gradle
         uses: actions/setup-java@v5
@@ -160,8 +182,11 @@ jobs:
         id: qa_build
         shell: powershell
         run: |
-          .\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace 2>&1 | Tee-Object -FilePath gradle-build.log
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # Capture native output through cmd.exe to preserve the real Gradle failure details.
+          & cmd.exe /d /c ".\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace > gradle-build.log 2>&1"
+          $GradleExitCode = $LASTEXITCODE
+          if (Test-Path gradle-build.log) { Get-Content gradle-build.log | ForEach-Object { Write-Host $_ } }
+          if ($GradleExitCode -ne 0) { exit $GradleExitCode }
 
       - name: Verify QA APK identity, signature and checksum
         id: verify

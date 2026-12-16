@@ -83,6 +83,13 @@ jobs:
               blockers.append("Session token must be encrypted with an Android Keystore-backed key and must not be stored or passed in plain preferences/intents.")
           checks.append(("Android Keystore-backed session-token storage", "PASS" if token_ok else "BLOCKER"))
 
+          legacy_migration_ok = ('getString(LEGACY_TOKEN_KEY' in main and
+                                 'remove(LEGACY_TOKEN_KEY)' in main and
+                                 'SecureTokenStore.save(applicationContext, legacyToken)' in main)
+          if not legacy_migration_ok:
+              blockers.append("Existing plaintext session tokens must be migrated to protected storage and removed from the legacy preference.")
+          checks.append(("Legacy plaintext-token cleanup", "PASS" if legacy_migration_ok else "BLOCKER"))
+
           backup_enabled = 'android:allowBackup="true"' in manifest
           secure_backup_excluded = ('path="freshcart_secure_tokens.xml"' in backup and
                                     'path="freshcart_secure_tokens.xml"' in extraction)

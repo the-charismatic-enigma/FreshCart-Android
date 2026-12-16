@@ -3,7 +3,7 @@ name: FreshCart Handover QA
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches: [fix/android16-back-navigation-v1]
     paths:
       - "app/**"
       - "gradle/**"

@@ -4,12 +4,6 @@ on:
   workflow_dispatch:
   push:
     branches: [automation/freshcart-handover-pipeline-v1]
-  pull_request:
-    branches: [fix/android16-back-navigation-v1]
-    paths:
-      - "app/**"
-      - "gradle/**"
-      - ".github/workflows/freshcart-handover-qa.yml"
 
 permissions:
   contents: read
@@ -17,8 +11,8 @@ permissions:
 jobs:
   handover-qa:
     name: Security audit, Android QA build and artifact verification
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+    runs-on: [self-hosted, Windows, X64, freshcart]
+    timeout-minutes: 60
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -29,15 +23,14 @@ jobs:
           distribution: temurin
           java-version: "25"
 
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
       - name: Install Android 36 SDK
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -type f -name sdkmanager | head -n 1)"
-          test -x "$SDKMANAGER"
-          yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -47,7 +40,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 - <<'PY'
+          python - <<'PY'
           from pathlib import Path
           import os
 
@@ -135,28 +128,29 @@ jobs:
 
       - name: Run Android lint, unit tests and build isolated QA APK
         id: qa_build
-        shell: bash
+        shell: pwsh
         run: |
-          set -o pipefail
-          chmod +x gradlew
-          ./gradlew lintQa testQaUnitTest assembleQa --no-daemon --stacktrace 2>&1 | tee gradle-build.log
+          .\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace 2>&1 | Tee-Object -FilePath gradle-build.log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify QA APK identity, signature and checksum
         id: verify
         if: always() && steps.qa_build.outcome == 'success'
-        shell: bash
+        shell: pwsh
         run: |
-          set -euo pipefail
-          APK="app/build/outputs/apk/qa/app-qa.apk"
-          test -s "$APK"
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          APKSIGNER="$SDK_ROOT/build-tools/36.0.0/apksigner"
-          AAPT="$SDK_ROOT/build-tools/36.0.0/aapt"
-          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apk-signature.txt
-          "$AAPT" dump badging "$APK" | tee apk-metadata.txt
-          grep -q "package: name='com.cetechnologies.freshcart.cloudqa'" apk-metadata.txt
-          sha256sum "$APK" | tee checksums.sha256
-          cat > handover-instructions.txt <<'EOF'
+          $Apk = "app/build/outputs/apk/qa/app-qa.apk"
+          if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK was not created." }
+          $BuildTools = Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
+          $ApkSigner = Join-Path $BuildTools "apksigner.bat"
+          $Aapt = Join-Path $BuildTools "aapt.exe"
+          & $ApkSigner verify --verbose --print-certs $Apk 2>&1 | Tee-Object -FilePath apk-signature.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $Aapt dump badging $Apk 2>&1 | Tee-Object -FilePath apk-metadata.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa'")) { throw "Unexpected APK application ID." }
+          $Hash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
+          "$Hash  $Apk" | Set-Content -Path checksums.sha256 -Encoding ascii
+          @"
           FreshCart Cloud QA — controlled demo build
 
           This is a QA-only Android build. Install only on a test device.
@@ -164,7 +158,7 @@ jobs:
           Do not enter real customer information or payment details.
           Checkout and order statuses are simulations; no real fulfilment occurs.
           This is not a Play Store release.
-          EOF
+          "@ | Set-Content -Path handover-instructions.txt -Encoding utf8
 
       - name: Upload QA APK and full diagnostics
         if: always()
@@ -189,20 +183,25 @@ jobs:
         if: always()
         shell: bash
         env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}
           BUILD_OUTCOME: ${{ steps.qa_build.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
         run: |
-          if [ "$BUILD_OUTCOME" != "success" ]; then
-            echo "::error::Android lint, tests, or QA build did not pass."
+          if ($env:AUDIT_OUTCOME -ne "success") {
+            Write-Error "Static security audit did not complete successfully."
             exit 1
-          fi
-          if [ "$VERIFY_OUTCOME" != "success" ]; then
-            echo "::error::QA APK signature or metadata verification did not pass."
+          }
+          if ($env:BUILD_OUTCOME -ne "success") {
+            Write-Error "Android lint, tests, or QA build did not pass."
             exit 1
-          fi
-          if [ "$AUDIT_BLOCKERS" = "true" ]; then
-            echo "::error::Static security blockers remain. QA artifact is for controlled testing only; handover is blocked."
+          }
+          if ($env:VERIFY_OUTCOME -ne "success") {
+            Write-Error "QA APK signature or metadata verification did not pass."
             exit 1
-          fi
-          echo "Static checks and QA artifact verification passed."
+          }
+          if ($env:AUDIT_BLOCKERS -eq "true") {
+            Write-Error "Static security blockers remain. QA artifact is for controlled testing only; handover is blocked."
+            exit 1
+          }
+          Write-Host "Static checks and QA artifact verification passed."

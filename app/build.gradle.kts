@@ -50,6 +50,7 @@ android {
 
 dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.1")
+    implementation("androidx.webkit:webkit:1.15.0")
     implementation(libs.androidx.activity.ktx)
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.constraintlayout)

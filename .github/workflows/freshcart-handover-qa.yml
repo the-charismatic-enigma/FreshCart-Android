@@ -205,6 +205,28 @@ jobs:
           if (Test-Path gradle-build.log) { Get-Content gradle-build.log | ForEach-Object { Write-Host $_ } }
           if ($GradleExitCode -ne 0) { exit $GradleExitCode }
 
+      - name: Run connected Android instrumentation tests on attached handset
+        id: device_tests
+        if: always() && steps.qa_build.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+          if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
+          & $Adb start-server
+          $DeviceOutput = & $Adb devices -l 2>&1
+          $DeviceOutput | Set-Content -Path connected-device-adb.txt
+          $DeviceOutput | ForEach-Object { Write-Host $_ }
+          $Authorized = @($DeviceOutput | Where-Object { $_ -match '^\S+\s+device(\s|$)' })
+          if ($Authorized.Count -lt 1) {
+            throw "No authorized Android handset is visible to the FreshCart runner. Check USB debugging authorization and reconnect the device."
+          }
+          & cmd.exe /d /c ".\gradlew.bat connectedQaAndroidTest --no-daemon --stacktrace > connected-device-tests.log 2>&1"
+          $TestExitCode = $LASTEXITCODE
+          if (Test-Path connected-device-tests.log) { Get-Content connected-device-tests.log | ForEach-Object { Write-Host $_ } }
+          if ($TestExitCode -ne 0) { exit $TestExitCode }
+          Write-Host "Connected Android instrumentation tests passed on the attached handset."
+
       - name: Verify QA APK identity, signature and checksum
         id: verify
         if: always() && steps.qa_build.outcome == 'success'
@@ -273,6 +295,8 @@ jobs:
             apk-metadata.txt
             apk-verification.log
             gradle-build.log
+            connected-device-adb.txt
+            connected-device-tests.log
             app/build/reports/
             app/build/test-results/
           if-no-files-found: warn
@@ -286,6 +310,7 @@ jobs:
           AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}
           BUILD_OUTCOME: ${{ steps.qa_build.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          DEVICE_TEST_OUTCOME: ${{ steps.device_tests.outcome }}
         run: |
           if ($env:AUDIT_OUTCOME -ne "success") {
             Write-Error "Static security audit did not complete successfully."
@@ -297,6 +322,10 @@ jobs:
           }
           if ($env:VERIFY_OUTCOME -ne "success") {
             Write-Error "QA APK signature or metadata verification did not pass."
+            exit 1
+          }
+          if ($env:DEVICE_TEST_OUTCOME -ne "success") {
+            Write-Error "Connected Android instrumentation tests did not pass on the attached handset."
             exit 1
           }
           if ($env:AUDIT_BLOCKERS -eq "true") {

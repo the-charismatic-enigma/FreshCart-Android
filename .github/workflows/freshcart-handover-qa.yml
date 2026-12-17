@@ -274,9 +274,33 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not ($Installed -match '^package:')) {
             throw "QA package was not found after installation."
           }
-          & $Adb -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1 2>&1 | Tee-Object -FilePath device-deployment.log -Append
-          if ($LASTEXITCODE -ne 0) { throw "QA app installation succeeded but launcher start failed." }
-          "QA package installed, verified and launch command completed. Existing non-QA app/data was not uninstalled or cleared." | Tee-Object -FilePath device-deployment.log -Append
+          # Run monkey through cmd.exe redirection: Windows PowerShell 5.1 can
+          # turn adb/monkey stderr into NativeCommandError under Stop preference,
+          # even when the Android launcher command itself exits successfully.
+          $LaunchLog = "monkey-launch.log"
+          $LaunchCommand = "`"$Adb`" -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1 > `"$LaunchLog`" 2>&1"
+          & cmd.exe /d /c $LaunchCommand
+          $LaunchExitCode = $LASTEXITCODE
+          if (Test-Path $LaunchLog -PathType Leaf) {
+            Get-Content $LaunchLog | Tee-Object -FilePath device-deployment.log -Append
+          }
+          if ($LaunchExitCode -ne 0) { throw "QA app launcher command failed with exit code $LaunchExitCode." }
+
+          # Confirm the app process remains alive after the launcher command.
+          Start-Sleep -Seconds 2
+          $ProcessLog = "app-process.log"
+          $ProcessCommand = "`"$Adb`" -s $DeviceSerial shell pidof $Package > `"$ProcessLog`" 2>&1"
+          & cmd.exe /d /c $ProcessCommand
+          $ProcessExitCode = $LASTEXITCODE
+          $AppProcess = ""
+          if (Test-Path $ProcessLog -PathType Leaf) {
+            $AppProcess = (Get-Content $ProcessLog -Raw).Trim()
+            Get-Content $ProcessLog | Tee-Object -FilePath device-deployment.log -Append
+          }
+          if ($ProcessExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($AppProcess)) {
+            throw "QA launcher command returned, but the FreshCart QA app process was not detected."
+          }
+          "QA package installed, verified, launched, and process detected (PID: $AppProcess). Existing non-QA app/data was not uninstalled or cleared." | Tee-Object -FilePath device-deployment.log -Append
 
       - name: Verify QA APK identity, signature and checksum
         id: verify
@@ -349,6 +373,8 @@ jobs:
             connected-device-adb.txt
             connected-device-tests.log
             device-deployment.log
+            monkey-launch.log
+            app-process.log
             app/build/reports/
             app/build/test-results/
           if-no-files-found: warn

@@ -224,8 +224,33 @@ jobs:
           & cmd.exe /d /c ".\gradlew.bat connectedQaAndroidTest --no-daemon --stacktrace > connected-device-tests.log 2>&1"
           $TestExitCode = $LASTEXITCODE
           if (Test-Path connected-device-tests.log) { Get-Content connected-device-tests.log | ForEach-Object { Write-Host $_ } }
-          if ($TestExitCode -ne 0) { exit $TestExitCode }
-          Write-Host "Connected Android instrumentation tests passed on the attached handset."
+          if ($TestExitCode -ne 0) { throw "connectedQaAndroidTest failed with exit code $TestExitCode." }
+
+          # The Android Gradle Plugin can log a device-runner install failure while
+          # still returning Gradle exit code 0. Treat runner/install errors as hard failures.
+          if (-not (Test-Path "connected-device-tests.log" -PathType Leaf)) {
+            throw "Connected instrumentation log was not created."
+          }
+          $TestLog = Get-Content "connected-device-tests.log" -Raw
+          if ($TestLog -match '(?im)AndroidTestRunner failed|INSTALL_FAILED|failed to install APK|Unable to install') {
+            throw "Android instrumentation runner reported an APK installation or execution failure."
+          }
+
+          $ReportPath = "app/build/reports/androidTests/connected/qa/index.html"
+          if (-not (Test-Path $ReportPath -PathType Leaf)) {
+            throw "Connected Android instrumentation HTML report is missing."
+          }
+          $ReportHtml = Get-Content $ReportPath -Raw
+          $ReportText = [System.Net.WebUtility]::HtmlDecode([regex]::Replace($ReportHtml, '<[^>]+>', ' '))
+          $TestsMatch = [regex]::Match($ReportText, '(?s)(\d+)\s+tests')
+          $FailuresMatch = [regex]::Match($ReportText, '(?s)(\d+)\s+failures')
+          if (-not $TestsMatch.Success -or [int]$TestsMatch.Groups[1].Value -lt 1) {
+            throw "Connected instrumentation report contains zero executed tests; refusing a false-positive pass."
+          }
+          if (-not $FailuresMatch.Success -or [int]$FailuresMatch.Groups[1].Value -ne 0) {
+            throw "Connected instrumentation report is missing a clean zero-failure summary."
+          }
+          Write-Host "Connected Android instrumentation report verified: $($TestsMatch.Groups[1].Value) tests, zero failures."
 
       - name: Verify QA APK identity, signature and checksum
         id: verify

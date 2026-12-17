@@ -38,6 +38,8 @@ android {
         versionCode = 14
         versionName = "1.2.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        // Isolate the test APK from any older QA test package already installed on a handset.
+        testApplicationId = "com.cetechnologies.freshcart.cloudqa.instrumentation"
         manifestPlaceholders["appLabel"] = "FreshCart"
     }
 

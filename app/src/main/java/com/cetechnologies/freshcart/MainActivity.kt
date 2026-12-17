@@ -168,14 +168,14 @@ class MainActivity : AppCompatActivity() {
                                 var timer = setTimeout(function() {
                                     if (!finished) {
                                         finished = true;
-                                        window.FreshCartNative.onStartupCheck('WAIT', id);
+                                        window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
                                     }
                                 }, 8000);
                                 function finish(result) {
                                     if (finished) return;
                                     finished = true;
                                     clearTimeout(timer);
-                                    window.FreshCartNative.onStartupCheck(result, id);
+                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:result,probeId:id}));
                                 }
                                 fetch('/api/health?__ce_startup_probe=' + Date.now(), {cache:'no-store'})
                                     .then(function(response) {
@@ -188,7 +188,7 @@ class MainActivity : AppCompatActivity() {
                                     })
                                     .catch(function(){ finish('WAIT'); });
                             } catch (e) {
-                                window.FreshCartNative.onStartupCheck('WAIT', id);
+                                window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
                             }
                         })($probeId);""",
                         null

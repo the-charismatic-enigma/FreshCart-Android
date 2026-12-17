@@ -2,7 +2,29 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+// Release credentials are supplied only through the build environment (never committed).
+val releaseStoreFile = System.getenv("FRESHCART_RELEASE_STORE_FILE")
+val releaseStorePassword = System.getenv("FRESHCART_RELEASE_STORE_PASSWORD")
+val releaseKeyAlias = System.getenv("FRESHCART_RELEASE_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("FRESHCART_RELEASE_KEY_PASSWORD")
+val hasReleaseSigning = listOf(
+    releaseStoreFile,
+    releaseStorePassword,
+    releaseKeyAlias,
+    releaseKeyPassword
+).all { !it.isNullOrBlank() }
+
 android {
+  signingConfigs {
+    create("release") {
+      if (!releaseStoreFile.isNullOrBlank()) {
+        storeFile = file(releaseStoreFile)
+      }
+      storePassword = releaseStorePassword
+      keyAlias = releaseKeyAlias
+      keyPassword = releaseKeyPassword
+    }
+  }
     namespace = "com.cetechnologies.freshcart"
     compileSdk {
         version = release(36)
@@ -35,6 +57,9 @@ android {
         }
 
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")

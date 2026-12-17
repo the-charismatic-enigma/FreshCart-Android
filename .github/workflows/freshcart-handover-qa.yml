@@ -34,6 +34,14 @@ jobs:
           if ($env:ANDROID_SDK_ROOT) { $Candidates += $env:ANDROID_SDK_ROOT }
           if ($env:ANDROID_HOME) { $Candidates += $env:ANDROID_HOME }
           if ($env:LOCALAPPDATA) { $Candidates += (Join-Path $env:LOCALAPPDATA "Android\Sdk") }
+          # The runner is a Windows service (NETWORK SERVICE), so its profile
+          # is not the interactive developer's profile. Discover standard SDK
+          # installs under local Windows user profiles without changing ACLs.
+          if (Test-Path "C:\Users") {
+            $Candidates += Get-ChildItem "C:\Users" -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object { Join-Path $_.FullName "AppData\Local\Android\Sdk" }
+          }
+          $Candidates += @("C:\Android\Sdk", "D:\Android\Sdk", "D:\CE-TECHNOLOGIES\Android\Sdk")
           $Candidates += (Join-Path $env:USERPROFILE ".android\freshcart-sdk")
           $SdkRoot = $null
           foreach ($Candidate in ($Candidates | Select-Object -Unique)) {

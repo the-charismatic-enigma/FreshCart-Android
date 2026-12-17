@@ -252,6 +252,32 @@ jobs:
           }
           Write-Host "Connected Android instrumentation report verified: $($TestsMatch.Groups[1].Value) tests, zero failures."
 
+      - name: Install and launch QA app on the connected handset
+        id: device_deploy
+        if: steps.device_tests.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Adb = Join-Path $env:ANDROID_HOME "platform-tools\\adb.exe"
+          $DeviceSerial = "85W8EMYSFIRS45FE"
+          $Package = "com.cetechnologies.freshcart.cloudqa"
+          $Apk = "app/build/outputs/apk/qa/app-qa.apk"
+          "Target device: $DeviceSerial" | Set-Content device-deployment.log
+          if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
+          if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK missing: $Apk" }
+          & $Adb -s $DeviceSerial get-state 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "Target handset is not authorized/online over ADB." }
+          & $Adb -s $DeviceSerial install -r $Apk 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "ADB installation of the QA app failed." }
+          $Installed = & $Adb -s $DeviceSerial shell pm path $Package 2>&1
+          $Installed | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0 -or -not ($Installed -match '^package:')) {
+            throw "QA package was not found after installation."
+          }
+          & $Adb -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "QA app installation succeeded but launcher start failed." }
+          "QA package installed, verified and launch command completed. Existing non-QA app/data was not uninstalled or cleared." | Tee-Object -FilePath device-deployment.log -Append
+
       - name: Verify QA APK identity, signature and checksum
         id: verify
         if: always() && steps.qa_build.outcome == 'success'
@@ -322,6 +348,7 @@ jobs:
             gradle-build.log
             connected-device-adb.txt
             connected-device-tests.log
+            device-deployment.log
             app/build/reports/
             app/build/test-results/
           if-no-files-found: warn
@@ -336,6 +363,7 @@ jobs:
           BUILD_OUTCOME: ${{ steps.qa_build.outcome }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           DEVICE_TEST_OUTCOME: ${{ steps.device_tests.outcome }}
+          DEVICE_DEPLOY_OUTCOME: ${{ steps.device_deploy.outcome }}
         run: |
           if ($env:AUDIT_OUTCOME -ne "success") {
             Write-Error "Static security audit did not complete successfully."
@@ -351,6 +379,10 @@ jobs:
           }
           if ($env:DEVICE_TEST_OUTCOME -ne "success") {
             Write-Error "Connected Android instrumentation tests did not pass on the attached handset."
+            exit 1
+          }
+          if ($env:DEVICE_DEPLOY_OUTCOME -ne "success") {
+            Write-Error "QA APK was not successfully installed and launched on the attached handset."
             exit 1
           }
           if ($env:AUDIT_BLOCKERS -eq "true") {

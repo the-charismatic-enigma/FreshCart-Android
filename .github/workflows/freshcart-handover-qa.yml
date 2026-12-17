@@ -25,7 +25,7 @@ jobs:
 
       - name: Locate preinstalled Android SDK
         timeout-minutes: 5
-        shell: powershell
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           $ErrorActionPreference = "Stop"
           # Reuse the SDK already installed on this self-hosted Windows machine.
@@ -72,7 +72,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Add Git Bash to PATH
-        shell: powershell
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           $GitBin = "C:\Program Files\Git\bin"
           if (-not (Test-Path (Join-Path $GitBin "bash.exe"))) { throw "Git Bash was not found at $GitBin." }
@@ -171,7 +171,7 @@ jobs:
 
       - name: Run Android lint, unit tests and build isolated QA APK
         id: qa_build
-        shell: powershell
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           # Capture native output through cmd.exe to preserve the real Gradle failure details.
           & cmd.exe /d /c ".\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace > gradle-build.log 2>&1"
@@ -182,7 +182,7 @@ jobs:
       - name: Verify QA APK identity, signature and checksum
         id: verify
         if: always() && steps.qa_build.outcome == 'success'
-        shell: powershell
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           $ErrorActionPreference = "Stop"
           $Apk = "app/build/outputs/apk/qa/app-qa.apk"
@@ -254,7 +254,7 @@ jobs:
 
       - name: Enforce handover gate
         if: always()
-        shell: powershell
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         env:
           AUDIT_OUTCOME: ${{ steps.audit.outcome }}
           AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}

@@ -45,16 +45,34 @@ jobs:
           $Candidates += (Join-Path $env:USERPROFILE ".android\freshcart-sdk")
           $SdkRoot = $null
           foreach ($Candidate in ($Candidates | Select-Object -Unique)) {
-            if (-not (Test-Path $Candidate -PathType Container)) { continue }
-            $RequiredPackages = @(
-              (Join-Path $Candidate "platform-tools\adb.exe"),
-              (Join-Path $Candidate "platforms\android-36\android.jar"),
-              (Join-Path $Candidate "build-tools\36.0.0\aapt.exe"),
-              (Join-Path $Candidate "build-tools\36.0.0\apksigner.bat")
-            )
-            if (@($RequiredPackages | Where-Object { -not (Test-Path $_ -PathType Leaf) }).Count -eq 0) {
-              $SdkRoot = $Candidate
-              break
+            # Some interactive profiles are intentionally inaccessible to the
+            # NETWORK SERVICE account. Skip those candidates instead of
+            # terminating the entire SDK discovery step.
+            try {
+              if (-not (Test-Path -LiteralPath $Candidate -PathType Container -ErrorAction Stop)) { continue }
+              $RequiredPackages = @(
+                (Join-Path $Candidate "platform-tools\adb.exe"),
+                (Join-Path $Candidate "platforms\android-36\android.jar"),
+                (Join-Path $Candidate "build-tools\36.0.0\aapt.exe"),
+                (Join-Path $Candidate "build-tools\36.0.0\apksigner.bat")
+              )
+              $MissingPackages = @()
+              foreach ($Package in $RequiredPackages) {
+                try {
+                  if (-not (Test-Path -LiteralPath $Package -PathType Leaf -ErrorAction Stop)) {
+                    $MissingPackages += $Package
+                  }
+                } catch {
+                  $MissingPackages += $Package
+                }
+              }
+              if ($MissingPackages.Count -eq 0) {
+                $SdkRoot = $Candidate
+                break
+              }
+            } catch {
+              Write-Host "Skipping inaccessible SDK candidate: $Candidate"
+              continue
             }
           }
           if (-not $SdkRoot) {

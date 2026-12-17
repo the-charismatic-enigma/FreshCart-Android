@@ -264,7 +264,7 @@ class FreshCartCompatibility29Test {
                 loaded = loadLocalPage(view)
             }
             assertTrue("Trusted-origin QA page did not load", loaded.await(10, TimeUnit.SECONDS))
-            assertEquals("\\\"object\\\"", evaluate(view, "typeof window.FreshCartNative"))
+            assertEquals("\"object\"", evaluate(view, "typeof window.FreshCartNative"))
         }
     }
 
@@ -279,7 +279,7 @@ class FreshCartCompatibility29Test {
             }
             assertTrue("Trusted-origin QA page did not load", loaded.await(10, TimeUnit.SECONDS))
             assertEquals(
-                "\\\"function\\\"",
+                "\"function\"",
                 evaluate(view, "typeof window.FreshCartNative.postMessage")
             )
         }

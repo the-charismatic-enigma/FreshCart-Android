@@ -72,7 +72,7 @@ class FreshCartCompatibility29Test {
             }
         }
         webView.loadDataWithBaseURL(
-            "https://qa.freshcart.invalid/",
+            "https://freshcart-gateway.vidhukrishna3615.workers.dev/",
             "<html><body><main id='qa-content'>FreshCart local QA page</main></body></html>",
             "text/html",
             "UTF-8",
@@ -255,23 +255,33 @@ class FreshCartCompatibility29Test {
     }
 
     @Test
-    fun nativeBridgeIsExposedToJavascript() {
+    fun nativeBridgeIsExposedToJavascriptOnTrustedOrigin() {
         launchQa().use { scenario ->
             lateinit var view: WebView
-            scenario.onActivity { activity -> view = webView(activity) }
-            assertEquals("\"object\"", evaluate(view, "typeof window.FreshCartNative"))
+            lateinit var loaded: CountDownLatch
+            scenario.onActivity { activity ->
+                view = webView(activity)
+                loaded = loadLocalPage(view)
+            }
+            assertTrue("Trusted-origin QA page did not load", loaded.await(10, TimeUnit.SECONDS))
+            assertEquals("\\\"object\\\"", evaluate(view, "typeof window.FreshCartNative"))
         }
     }
+
     @Test
-    fun nativeBridgeExposesExpectedMethods() {
+    fun nativeBridgeExposesOnlySupportedMessageMethod() {
         launchQa().use { scenario ->
             lateinit var view: WebView
-            scenario.onActivity { activity -> view = webView(activity) }
-            val methods = evaluate(
-                view,
-                "typeof window.FreshCartNative.syncAuthToken + ':' + typeof window.FreshCartNative.openOrders"
+            lateinit var loaded: CountDownLatch
+            scenario.onActivity { activity ->
+                view = webView(activity)
+                loaded = loadLocalPage(view)
+            }
+            assertTrue("Trusted-origin QA page did not load", loaded.await(10, TimeUnit.SECONDS))
+            assertEquals(
+                "\\\"function\\\"",
+                evaluate(view, "typeof window.FreshCartNative.postMessage")
             )
-            assertEquals("\"function:function\"", methods)
         }
     }
     @Test

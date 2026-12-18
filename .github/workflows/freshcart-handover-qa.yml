@@ -106,6 +106,11 @@ jobs:
 
       - name: Static handover security audit
         id: audit
+        env:
+          FRESHCART_RELEASE_KEYSTORE_BASE64: ${{ secrets.FRESHCART_RELEASE_KEYSTORE_BASE64 }}
+          FRESHCART_RELEASE_STORE_PASSWORD: ${{ secrets.FRESHCART_RELEASE_STORE_PASSWORD }}
+          FRESHCART_RELEASE_KEY_ALIAS: ${{ secrets.FRESHCART_RELEASE_KEY_ALIAS }}
+          FRESHCART_RELEASE_KEY_PASSWORD: ${{ secrets.FRESHCART_RELEASE_KEY_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -167,10 +172,18 @@ jobs:
           if cleartext:
               blockers.append("Manifest explicitly enables cleartext network traffic.")
 
-          release_signing = "signingConfig" in gradle
-          checks.append(("Release signing configuration", "CONFIGURED" if release_signing else "NOT CONFIGURED — QA APK only"))
+          release_signing = (
+              "signingConfig" in gradle and
+              all(os.environ.get(name) for name in (
+                  "FRESHCART_RELEASE_KEYSTORE_BASE64",
+                  "FRESHCART_RELEASE_STORE_PASSWORD",
+                  "FRESHCART_RELEASE_KEY_ALIAS",
+                  "FRESHCART_RELEASE_KEY_PASSWORD",
+              ))
+          )
+          checks.append(("Production release signing material", "AVAILABLE" if release_signing else "MISSING — signed release build will be skipped"))
           if not release_signing:
-              warnings.append("No release signing configuration detected. This workflow intentionally builds the QA variant, not a distributable release APK.")
+              warnings.append("Production release signing secrets are not all configured. QA can pass, but no customer-installable signed APK/AAB will be produced.")
 
           report = [
               "# FreshCart Handover QA Report",
@@ -355,6 +368,96 @@ jobs:
             throw
           }
 
+      - name: Prepare production release signing material
+        id: release_signing
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        env:
+          FRESHCART_RELEASE_KEYSTORE_BASE64: ${{ secrets.FRESHCART_RELEASE_KEYSTORE_BASE64 }}
+          FRESHCART_RELEASE_STORE_PASSWORD: ${{ secrets.FRESHCART_RELEASE_STORE_PASSWORD }}
+          FRESHCART_RELEASE_KEY_ALIAS: ${{ secrets.FRESHCART_RELEASE_KEY_ALIAS }}
+          FRESHCART_RELEASE_KEY_PASSWORD: ${{ secrets.FRESHCART_RELEASE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Required = @(
+            $env:FRESHCART_RELEASE_KEYSTORE_BASE64,
+            $env:FRESHCART_RELEASE_STORE_PASSWORD,
+            $env:FRESHCART_RELEASE_KEY_ALIAS,
+            $env:FRESHCART_RELEASE_KEY_PASSWORD
+          )
+          if (@($Required | Where-Object { [string]::IsNullOrWhiteSpace($_) }).Count -gt 0) {
+            "ready=false" | Add-Content $env:GITHUB_OUTPUT
+            "## Production release build" | Add-Content $env:GITHUB_STEP_SUMMARY
+            "Skipped: one or more required release-signing repository secrets are missing." | Add-Content $env:GITHUB_STEP_SUMMARY
+            Write-Host "Production release build skipped; QA results remain separate."
+            exit 0
+          }
+          $KeyBytes = [Convert]::FromBase64String($env:FRESHCART_RELEASE_KEYSTORE_BASE64)
+          $StorePath = Join-Path $env:RUNNER_TEMP "freshcart-release-signing.jks"
+          [System.IO.File]::WriteAllBytes($StorePath, $KeyBytes)
+          "FRESHCART_RELEASE_STORE_FILE=$StorePath" | Add-Content $env:GITHUB_ENV
+          "FRESHCART_RELEASE_STORE_PASSWORD=$env:FRESHCART_RELEASE_STORE_PASSWORD" | Add-Content $env:GITHUB_ENV
+          "FRESHCART_RELEASE_KEY_ALIAS=$env:FRESHCART_RELEASE_KEY_ALIAS" | Add-Content $env:GITHUB_ENV
+          "FRESHCART_RELEASE_KEY_PASSWORD=$env:FRESHCART_RELEASE_KEY_PASSWORD" | Add-Content $env:GITHUB_ENV
+          "ready=true" | Add-Content $env:GITHUB_OUTPUT
+          Write-Host "Release signing material loaded from protected repository secrets."
+
+      - name: Build signed production APK and AAB
+        id: release_build
+        if: steps.release_signing.outputs.ready == 'true'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          & cmd.exe /d /c ".\gradlew.bat assembleRelease bundleRelease --no-daemon --stacktrace > release-build.log 2>&1"
+          $BuildExitCode = $LASTEXITCODE
+          if (Test-Path release-build.log) { Get-Content release-build.log | ForEach-Object { Write-Host $_ } }
+          if ($BuildExitCode -ne 0) { throw "Signed release APK/AAB build failed with exit code $BuildExitCode." }
+          if (-not (Test-Path "app/build/outputs/apk/release/app-release.apk" -PathType Leaf)) { throw "Release APK was not produced." }
+          if (-not (Test-Path "app/build/outputs/bundle/release/app-release.aab" -PathType Leaf)) { throw "Release AAB was not produced." }
+
+      - name: Verify production package identity and signatures
+        id: release_verify
+        if: steps.release_build.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $BuildTools = Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
+          $ApkSigner = Join-Path $BuildTools "apksigner.bat"
+          $Aapt = Join-Path $BuildTools "aapt.exe"
+          $Apk = "app/build/outputs/apk/release/app-release.apk"
+          $Aab = "app/build/outputs/bundle/release/app-release.aab"
+          & $ApkSigner verify --verbose --print-certs $Apk *> release-apk-signature.txt
+          if ($LASTEXITCODE -ne 0) { throw "Production APK signature verification failed." }
+          & $Aapt dump badging $Apk *> release-apk-metadata.txt
+          if ($LASTEXITCODE -ne 0) { throw "Production APK metadata inspection failed." }
+          $Metadata = Get-Content release-apk-metadata.txt -Raw
+          if ($Metadata -notmatch "package: name='com.cetechnologies.freshcart'") { throw "Unexpected production application ID." }
+          if ($Metadata -notmatch "versionCode='14'") { throw "Unexpected production versionCode; expected 14." }
+          if ($Metadata -notmatch "versionName='1.2.8'") { throw "Unexpected production versionName; expected 1.2.8." }
+          & jarsigner -verify -verbose -certs $Aab *> release-aab-signature.txt
+          if ($LASTEXITCODE -ne 0) { throw "Production AAB signature verification failed." }
+          $ApkHash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
+          $AabHash = (Get-FileHash -Path $Aab -Algorithm SHA256).Hash
+          "$ApkHash  $Apk" | Set-Content release-checksums.sha256 -Encoding ascii
+          "$AabHash  $Aab" | Add-Content release-checksums.sha256 -Encoding ascii
+          Write-Host "Signed production APK/AAB package identity, signatures and SHA-256 checksums verified."
+
+      - name: Summarize production release result
+        if: always()
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        env:
+          SIGNING_READY: ${{ steps.release_signing.outputs.ready }}
+          RELEASE_BUILD_OUTCOME: ${{ steps.release_build.outcome }}
+          RELEASE_VERIFY_OUTCOME: ${{ steps.release_verify.outcome }}
+        run: |
+          "## Production release result" | Add-Content $env:GITHUB_STEP_SUMMARY
+          if ($env:RELEASE_BUILD_OUTCOME -eq "success" -and $env:RELEASE_VERIFY_OUTCOME -eq "success") {
+            "Signed APK and AAB built and verified." | Add-Content $env:GITHUB_STEP_SUMMARY
+          } elseif ($env:SIGNING_READY -ne "true") {
+            "Not produced: release-signing secrets are missing. QA APK is not a production substitute." | Add-Content $env:GITHUB_STEP_SUMMARY
+          } else {
+            "Release build or verification failed; do not distribute." | Add-Content $env:GITHUB_STEP_SUMMARY
+          }
+
       - name: Upload QA APK and full diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -362,6 +465,13 @@ jobs:
           name: FreshCart-Handover-QA
           path: |
             app/build/outputs/apk/qa/app-qa.apk
+            app/build/outputs/apk/release/app-release.apk
+            app/build/outputs/bundle/release/app-release.aab
+            release-build.log
+            release-apk-signature.txt
+            release-apk-metadata.txt
+            release-aab-signature.txt
+            release-checksums.sha256
             handover-report.md
             handover-blockers.txt
             handover-instructions.txt
@@ -416,114 +526,3 @@ jobs:
             exit 1
           }
           Write-Host "Static checks and QA artifact verification passed."
-
-  api29-runner-readiness:
-    name: Inspect self-hosted Android 10 emulator readiness
-    needs: handover-qa
-    runs-on: [self-hosted, Windows, X64, freshcart]
-    timeout-minutes: 15
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Inspect existing Android SDK and API 29 emulator prerequisites
-        id: readiness
-        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
-        run: |
-          $ErrorActionPreference = "Continue"
-          $Report = @()
-          $Report += "FreshCart API 29 self-hosted runner readiness"
-          $Report += "Timestamp UTC: $([DateTime]::UtcNow.ToString('o'))"
-          $Candidates = @()
-          if ($env:ANDROID_SDK_ROOT) { $Candidates += $env:ANDROID_SDK_ROOT }
-          if ($env:ANDROID_HOME) { $Candidates += $env:ANDROID_HOME }
-          if ($env:LOCALAPPDATA) { $Candidates += (Join-Path $env:LOCALAPPDATA "Android\Sdk") }
-          if (Test-Path "C:\Users") {
-            $Candidates += Get-ChildItem "C:\Users" -Directory -ErrorAction SilentlyContinue |
-              ForEach-Object { Join-Path $_.FullName "AppData\Local\Android\Sdk" }
-          }
-          $Candidates += @("C:\Android\Sdk", "D:\Android\Sdk", "D:\CE-TECHNOLOGIES\Android\Sdk")
-          $SdkRoot = $null
-          foreach ($Candidate in ($Candidates | Select-Object -Unique)) {
-            try {
-              if (Test-Path -LiteralPath $Candidate -PathType Container -ErrorAction Stop) {
-                if (Test-Path (Join-Path $Candidate "platform-tools\adb.exe")) {
-                  $SdkRoot = $Candidate
-                  break
-                }
-              }
-            } catch {}
-          }
-          if (-not $SdkRoot) {
-            $Report += "SDK_ROOT: NOT FOUND"
-          } else {
-            $Report += "SDK_ROOT: $SdkRoot"
-            $Emulator = Join-Path $SdkRoot "emulator\emulator.exe"
-            $SdkManagerCandidates = @(
-              (Join-Path $SdkRoot "cmdline-tools\latest\bin\sdkmanager.bat"),
-              (Join-Path $SdkRoot "tools\bin\sdkmanager.bat")
-            )
-            $SdkManager = $SdkManagerCandidates | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
-            $Report += "EMULATOR_BINARY: $(if (Test-Path $Emulator -PathType Leaf) { 'PRESENT' } else { 'MISSING' })"
-            $Report += "SDKMANAGER: $(if ($SdkManager) { $SdkManager } else { 'MISSING' })"
-            $Api29Images = @(
-              "system-images\android-29\google_apis\x86_64\system.img",
-              "system-images\android-29\google_apis_playstore\x86_64\system.img",
-              "system-images\android-29\default\x86\system.img",
-              "system-images\android-29\default\x86_64\system.img"
-            )
-            foreach ($Image in $Api29Images) {
-              $Report += "API29_IMAGE $Image : $(if (Test-Path (Join-Path $SdkRoot $Image) -PathType Leaf) { 'PRESENT' } else { 'MISSING' })"
-            }
-            if (Test-Path (Join-Path $SdkRoot "platforms\android-29\android.jar")) {
-              $Report += "API29_PLATFORM: PRESENT"
-            } else {
-              $Report += "API29_PLATFORM: MISSING"
-            }
-            if (Test-Path (Join-Path $SdkRoot "platforms\android-36\android.jar")) {
-              $Report += "API36_COMPILE_PLATFORM: PRESENT"
-            } else {
-              $Report += "API36_COMPILE_PLATFORM: MISSING"
-            }
-            if (Test-Path $Emulator -PathType Leaf) {
-              $AvdOutput = & $Emulator -list-avds 2>&1
-              $Report += "AVD_LIST:"
-              $Report += @($AvdOutput | ForEach-Object { "$_" })
-              $AccelOutput = & $Emulator -accel-check 2>&1
-              $Report += "EMULATOR_ACCEL_CHECK:"
-              $Report += @($AccelOutput | ForEach-Object { "$_" })
-            }
-            if ($SdkManager) {
-              $PackageOutput = & $SdkManager --list_installed 2>&1
-              $Report += "SDK_INSTALLED_PACKAGES:"
-              $Report += @($PackageOutput | ForEach-Object { "$_" })
-            }
-          }
-          try {
-            $Cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1
-            $Report += "CPU_VIRTUALIZATION_FIRMWARE: $($Cpu.VirtualizationFirmwareEnabled)"
-            $Report += "CPU_SLAT: $($Cpu.SecondLevelAddressTranslationExtensions)"
-            $Report += "CPU_VM_MONITOR: $($Cpu.VMMonitorModeExtensions)"
-          } catch {
-            $Report += "CPU_VIRTUALIZATION_QUERY: UNAVAILABLE ($($_.Exception.Message))"
-          }
-          try {
-            $Hypervisor = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
-            $Report += "HYPERVISOR_PRESENT: $($Hypervisor.HypervisorPresent)"
-          } catch {
-            $Report += "HYPERVISOR_QUERY: UNAVAILABLE ($($_.Exception.Message))"
-          }
-          $Report += ""
-          $Report += "Safety: read-only inspection only. No SDK packages downloaded, no licences accepted, no AVDs created or changed, and no emulator started."
-          $Report | Set-Content -Path api29-runner-readiness.txt -Encoding UTF8
-          $Report | ForEach-Object { Write-Host $_ }
-          "report_created=true" | Add-Content $env:GITHUB_OUTPUT
-
-      - name: Upload API 29 runner readiness report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: FreshCart-API29-Runner-Readiness
-          path: api29-runner-readiness.txt
-          if-no-files-found: warn
-          retention-days: 30

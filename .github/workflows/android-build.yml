@@ -1,17 +1,6 @@
 name: Android Build
 on:
   workflow_dispatch:
-  push:
-    branches: [automation/freshcart-handover-pipeline-v1]
-    paths:
-      - '.github/workflows/android-build.yml'
-      - 'app/**'
-      - 'gradle/**'
-      - 'gradle.properties'
-      - 'build.gradle.kts'
-      - 'settings.gradle.kts'
-      - 'gradlew'
-      - 'gradlew.bat'
 permissions:
   contents: read
 jobs:

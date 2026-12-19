@@ -371,6 +371,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // The runtime feature check below protects older Android System WebView providers.
+    @SuppressLint("WebViewApiAvailability")
     private fun installSecureBridge() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             statusTitle.text = "Update Android System WebView"

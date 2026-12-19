@@ -358,4 +358,23 @@ class FreshCartCompatibility29Test {
             assertEquals("\"storage-ok\"", result.get())
         }
     }
+    @Test
+    fun legacySessionTokenMigratesToKeystoreBeforePlaintextIsRemoved() {
+        val token = "freshcart-instrumentation-migration-token"
+        val legacyPreferences = context.getSharedPreferences("freshcart_notifications", Context.MODE_PRIVATE)
+        legacyPreferences.edit().putString("auth_token", token).commit()
+        SecureTokenStore.clear(context)
+
+        try {
+            launchQa().use {
+                assertEquals(token, SecureTokenStore.read(context))
+                assertFalse("Legacy plaintext token must be removed after successful encryption",
+                    legacyPreferences.contains("auth_token"))
+            }
+        } finally {
+            SecureTokenStore.clear(context)
+            legacyPreferences.edit().remove("auth_token").commit()
+        }
+    }
+
 }

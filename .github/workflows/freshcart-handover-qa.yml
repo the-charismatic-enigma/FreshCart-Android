@@ -18,13 +18,13 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Select installed JDK without modifying runner toolchains
-        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           $ErrorActionPreference = "Stop"
           $Java = Get-Command java.exe -ErrorAction Stop
           $JavaBin = Split-Path -Parent $Java.Source
           $JavaHome = Split-Path -Parent $JavaBin
-          if (-not (Test-Path (Join-Path $JavaHome "binjavac.exe"))) {
+          if (-not (Test-Path (Join-Path $JavaHome "bin\javac.exe"))) {
             throw "A full JDK is required; java.exe was found at $($Java.Source), but javac.exe is missing under $JavaHome."
           }
           "JAVA_HOME=$JavaHome" | Add-Content $env:GITHUB_ENV
@@ -255,48 +255,31 @@ jobs:
         shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           $ErrorActionPreference = "Stop"
-          $Adb = Join-Path $env:ANDROID_HOME "platform-tools\\adb.exe"
+          $Adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
           $Package = "com.cetechnologies.freshcart.cloudqa"
           $Apk = "app/build/outputs/apk/qa/app-qa.apk"
           if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
-          $Connected = @(& $Adb devices | Where-Object { $_ -match '^\S+\s+device
+          $Connected = @(& $Adb devices | Where-Object { $_ -match '^\S+\s+device$' })
+          if ($Connected.Count -lt 1) { throw "No authorized handset is connected for QA deployment." }
+          $DeviceSerial = ($Connected[0] -split '\s+')[0]
+          "Target device: $DeviceSerial" | Set-Content device-deployment.log
           if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK missing: $Apk" }
-          & $Adb -s $DeviceSerial get-state 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          & $Adb -s $DeviceSerial get-state
           if ($LASTEXITCODE -ne 0) { throw "Target handset is not authorized/online over ADB." }
-          & $Adb -s $DeviceSerial install -r $Apk 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          & $Adb -s $DeviceSerial install -r $Apk
           if ($LASTEXITCODE -ne 0) { throw "ADB installation of the QA app failed." }
-          $Installed = & $Adb -s $DeviceSerial shell pm path $Package 2>&1
-          $Installed | Tee-Object -FilePath device-deployment.log -Append
+          $Installed = & $Adb -s $DeviceSerial shell pm path $Package
           if ($LASTEXITCODE -ne 0 -or -not ($Installed -match '^package:')) {
             throw "QA package was not found after installation."
           }
-          # Run monkey through cmd.exe redirection: Windows PowerShell 5.1 can
-          # turn adb/monkey stderr into NativeCommandError under Stop preference,
-          # even when the Android launcher command itself exits successfully.
-          $LaunchLog = "monkey-launch.log"
-          $LaunchCommand = "`"$Adb`" -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1 > `"$LaunchLog`" 2>&1"
-          & cmd.exe /d /c $LaunchCommand
-          $LaunchExitCode = $LASTEXITCODE
-          if (Test-Path $LaunchLog -PathType Leaf) {
-            Get-Content $LaunchLog | Tee-Object -FilePath device-deployment.log -Append
-          }
-          if ($LaunchExitCode -ne 0) { throw "QA app launcher command failed with exit code $LaunchExitCode." }
-
-          # Confirm the app process remains alive after the launcher command.
+          & $Adb -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
+          if ($LASTEXITCODE -ne 0) { throw "QA app launcher command failed." }
           Start-Sleep -Seconds 2
-          $ProcessLog = "app-process.log"
-          $ProcessCommand = "`"$Adb`" -s $DeviceSerial shell pidof $Package > `"$ProcessLog`" 2>&1"
-          & cmd.exe /d /c $ProcessCommand
-          $ProcessExitCode = $LASTEXITCODE
-          $AppProcess = ""
-          if (Test-Path $ProcessLog -PathType Leaf) {
-            $AppProcess = (Get-Content $ProcessLog -Raw).Trim()
-            Get-Content $ProcessLog | Tee-Object -FilePath device-deployment.log -Append
-          }
-          if ($ProcessExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($AppProcess)) {
+          $AppProcess = & $Adb -s $DeviceSerial shell pidof $Package
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($AppProcess -join ""))) {
             throw "QA launcher command returned, but the FreshCart QA app process was not detected."
           }
-          "QA package installed, verified, launched, and process detected (PID: $AppProcess). Existing non-QA app/data was not uninstalled or cleared." | Tee-Object -FilePath device-deployment.log -Append
+          "QA package installed, verified, launched, and process detected (PID: $($AppProcess -join ' '))." | Set-Content device-deployment.log
 
       - name: Verify QA APK identity, signature and checksum
         id: verify

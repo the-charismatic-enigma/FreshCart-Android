@@ -17,11 +17,20 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Set up Java 17 for Android SDK tools
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
+      - name: Select installed JDK without modifying runner toolchains
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Java = Get-Command java.exe -ErrorAction Stop
+          $JavaBin = Split-Path -Parent $Java.Source
+          $JavaHome = Split-Path -Parent $JavaBin
+          if (-not (Test-Path (Join-Path $JavaHome "binjavac.exe"))) {
+            throw "A full JDK is required; java.exe was found at $($Java.Source), but javac.exe is missing under $JavaHome."
+          }
+          "JAVA_HOME=$JavaHome" | Add-Content $env:GITHUB_ENV
+          "$JavaBin" | Add-Content $env:GITHUB_PATH
+          & (Join-Path $JavaBin "java.exe") -version
+          & (Join-Path $JavaBin "javac.exe") -version
 
       - name: Locate preinstalled Android SDK
         timeout-minutes: 5
@@ -87,12 +96,6 @@ jobs:
           }
           Write-Host "Reusing complete, preinstalled Android SDK: $SdkRoot"
           Write-Host "Verified adb, android.jar, aapt and apksigner; no SDK downloads or licence prompts required."
-
-      - name: Set up Java 25 for Gradle
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "25"
 
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -253,11 +256,166 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $Adb = Join-Path $env:ANDROID_HOME "platform-tools\\adb.exe"
-          $DeviceSerial = "85W8EMYSFIRS45FE"
           $Package = "com.cetechnologies.freshcart.cloudqa"
           $Apk = "app/build/outputs/apk/qa/app-qa.apk"
-          "Target device: $DeviceSerial" | Set-Content device-deployment.log
           if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
+          $Connected = @(& $Adb devices | Where-Object { $_ -match '^\S+\s+device
+          if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK missing: $Apk" }
+          & $Adb -s $DeviceSerial get-state 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "Target handset is not authorized/online over ADB." }
+          & $Adb -s $DeviceSerial install -r $Apk 2>&1 | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0) { throw "ADB installation of the QA app failed." }
+          $Installed = & $Adb -s $DeviceSerial shell pm path $Package 2>&1
+          $Installed | Tee-Object -FilePath device-deployment.log -Append
+          if ($LASTEXITCODE -ne 0 -or -not ($Installed -match '^package:')) {
+            throw "QA package was not found after installation."
+          }
+          # Run monkey through cmd.exe redirection: Windows PowerShell 5.1 can
+          # turn adb/monkey stderr into NativeCommandError under Stop preference,
+          # even when the Android launcher command itself exits successfully.
+          $LaunchLog = "monkey-launch.log"
+          $LaunchCommand = "`"$Adb`" -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1 > `"$LaunchLog`" 2>&1"
+          & cmd.exe /d /c $LaunchCommand
+          $LaunchExitCode = $LASTEXITCODE
+          if (Test-Path $LaunchLog -PathType Leaf) {
+            Get-Content $LaunchLog | Tee-Object -FilePath device-deployment.log -Append
+          }
+          if ($LaunchExitCode -ne 0) { throw "QA app launcher command failed with exit code $LaunchExitCode." }
+
+          # Confirm the app process remains alive after the launcher command.
+          Start-Sleep -Seconds 2
+          $ProcessLog = "app-process.log"
+          $ProcessCommand = "`"$Adb`" -s $DeviceSerial shell pidof $Package > `"$ProcessLog`" 2>&1"
+          & cmd.exe /d /c $ProcessCommand
+          $ProcessExitCode = $LASTEXITCODE
+          $AppProcess = ""
+          if (Test-Path $ProcessLog -PathType Leaf) {
+            $AppProcess = (Get-Content $ProcessLog -Raw).Trim()
+            Get-Content $ProcessLog | Tee-Object -FilePath device-deployment.log -Append
+          }
+          if ($ProcessExitCode -ne 0 -or [string]::IsNullOrWhiteSpace($AppProcess)) {
+            throw "QA launcher command returned, but the FreshCart QA app process was not detected."
+          }
+          "QA package installed, verified, launched, and process detected (PID: $AppProcess). Existing non-QA app/data was not uninstalled or cleared." | Tee-Object -FilePath device-deployment.log -Append
+
+      - name: Verify QA APK identity, signature and checksum
+        id: verify
+        if: always() && steps.qa_build.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Apk = "app/build/outputs/apk/qa/app-qa.apk"
+          "Starting QA APK verification." | Set-Content -Path apk-verification.log
+          try {
+            if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK was not created." }
+            $BuildTools = Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
+            $ApkSigner = Join-Path $BuildTools "apksigner.bat"
+            $Aapt = Join-Path $BuildTools "aapt.exe"
+            if (-not (Test-Path $ApkSigner -PathType Leaf)) { throw "apksigner.bat missing: $ApkSigner" }
+            if (-not (Test-Path $Aapt -PathType Leaf)) { throw "aapt.exe missing: $Aapt" }
+
+            # Android SDK build-tools are most reliably run on the JDK 17
+            # installed in the earlier setup step, not Gradle's JDK 25.
+            if ($env:JAVA_HOME_17_X64 -and (Test-Path $env:JAVA_HOME_17_X64)) {
+              $env:JAVA_HOME = $env:JAVA_HOME_17_X64
+              $env:PATH = "$env:JAVA_HOME\bin;$env:PATH"
+            }
+            "JAVA_HOME=$env:JAVA_HOME" | Add-Content apk-verification.log
+            "Using JDK 17 for Android SDK verification tools." | Add-Content apk-verification.log
+            & $ApkSigner verify --verbose --print-certs $Apk *> apk-signature.txt
+            $SignerExit = $LASTEXITCODE
+            Get-Content apk-signature.txt | Add-Content apk-verification.log
+            if ($SignerExit -ne 0) { throw "apksigner verify failed with exit code $SignerExit." }
+
+            & $Aapt dump badging $Apk *> apk-metadata.txt
+            $AaptExit = $LASTEXITCODE
+            Get-Content apk-metadata.txt | Add-Content apk-verification.log
+            if ($AaptExit -ne 0) { throw "aapt dump badging failed with exit code $AaptExit." }
+            if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa'")) {
+              throw "Unexpected APK application ID. Expected com.cetechnologies.freshcart.cloudqa."
+            }
+            $Hash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
+            "$Hash  $Apk" | Set-Content -Path checksums.sha256 -Encoding ascii
+            @"
+          FreshCart Cloud QA — controlled demo build
+
+          This is a QA-only Android build. Install only on a test device.
+          Use synthetic test accounts and sample data.
+          Do not enter real customer information or payment details.
+          Checkout and order statuses are simulations; no real fulfilment occurs.
+          This is not a Play Store release.
+          "@ | Set-Content -Path handover-instructions.txt -Encoding utf8
+            "APK signature, package identity and SHA-256 verification passed." | Add-Content apk-verification.log
+          } catch {
+            ("VERIFICATION FAILURE: " + $_.Exception.Message) | Add-Content apk-verification.log
+            throw
+          }
+
+      - name: Upload QA APK and full diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-Handover-QA
+          path: |
+            app/build/outputs/apk/qa/app-qa.apk
+            handover-report.md
+            handover-blockers.txt
+            handover-instructions.txt
+            checksums.sha256
+            apk-signature.txt
+            apk-metadata.txt
+            apk-verification.log
+            gradle-build.log
+            connected-device-adb.txt
+            connected-device-tests.log
+            device-deployment.log
+            monkey-launch.log
+            app-process.log
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce handover gate
+        if: always()
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}
+          BUILD_OUTCOME: ${{ steps.qa_build.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          DEVICE_TEST_OUTCOME: ${{ steps.device_tests.outcome }}
+          DEVICE_DEPLOY_OUTCOME: ${{ steps.device_deploy.outcome }}
+        run: |
+          if ($env:AUDIT_OUTCOME -ne "success") {
+            Write-Error "Static security audit did not complete successfully."
+            exit 1
+          }
+          if ($env:BUILD_OUTCOME -ne "success") {
+            Write-Error "Android lint, tests, or QA build did not pass."
+            exit 1
+          }
+          if ($env:VERIFY_OUTCOME -ne "success") {
+            Write-Error "QA APK signature or metadata verification did not pass."
+            exit 1
+          }
+          if ($env:DEVICE_TEST_OUTCOME -ne "success") {
+            Write-Error "Connected Android instrumentation tests did not pass on the attached handset."
+            exit 1
+          }
+          if ($env:DEVICE_DEPLOY_OUTCOME -ne "success") {
+            Write-Error "QA APK was not successfully installed and launched on the attached handset."
+            exit 1
+          }
+          if ($env:AUDIT_BLOCKERS -eq "true") {
+            Write-Error "Static security blockers remain. QA artifact is for controlled testing only; handover is blocked."
+            exit 1
+          }
+          Write-Host "Static checks and QA artifact verification passed."
+ })
+          if ($Connected.Count -lt 1) { throw "No authorized handset is connected for QA deployment." }
+          $DeviceSerial = ($Connected[0] -split '\s+')[0]
+          "Target device: $DeviceSerial" | Set-Content device-deployment.log
           if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK missing: $Apk" }
           & $Adb -s $DeviceSerial get-state 2>&1 | Tee-Object -FilePath device-deployment.log -Append
           if ($LASTEXITCODE -ne 0) { throw "Target handset is not authorized/online over ADB." }

@@ -19,7 +19,7 @@ SOURCES = {
 MAIN_ACTIVITY = ROOT / "app/src/main/java/com/cetechnologies/freshcart/MainActivity.kt"
 APP_GRADLE = ROOT / "app/build.gradle.kts"
 
-EXPECTED_COUNTS = {"compatibility": 25, "example": 4, "activity": 1}
+EXPECTED_COUNTS = {"compatibility": 26, "example": 4, "activity": 1}
 REQUIRED_COMPATIBILITY_TESTS = {
     "appTargetsAndroid36",
     "appDeclaresInternetPermission",
@@ -46,6 +46,7 @@ REQUIRED_COMPATIBILITY_TESTS = {
     "webViewExecutesJavascript",
     "webViewCanLoadLocalHtmlAndExecuteDomQueries",
     "webViewCanReadAndWriteDomStorage",
+    "legacySessionTokenMigratesToKeystoreBeforePlaintextIsRemoved",
 }
 
 
@@ -66,11 +67,11 @@ def main() -> int:
         require(counts[key] == expected, f"{key}: {counts[key]} @Test methods (expected {expected})")
 
     total = sum(counts.values())
-    require(total == 30, f"total instrumentation test methods: {total}")
+    require(total == 31, f"total instrumentation test methods: {total}")
 
     found = set(re.findall(r"@Test\s+fun\s+(\w+)", texts["compatibility"]))
     missing = REQUIRED_COMPATIBILITY_TESTS - found
-    require(not missing, "all 25 named compatibility checks are present" if not missing else f"missing checks: {sorted(missing)}")
+    require(not missing, "all 26 named compatibility checks are present" if not missing else f"missing checks: {sorted(missing)}")
 
     example_methods = set(re.findall(r"@Test\s+fun\s+(\w+)", texts["example"]))
     require("systemBackClosesProductDetailOverlayWithoutExitingActivity" in example_methods,

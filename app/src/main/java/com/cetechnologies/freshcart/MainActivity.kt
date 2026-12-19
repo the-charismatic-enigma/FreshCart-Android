@@ -346,16 +346,28 @@ class MainActivity : AppCompatActivity() {
     private fun migrateLegacyToken() {
         val legacyPreferences = getSharedPreferences(LEGACY_PREFERENCES, MODE_PRIVATE)
         val legacyToken = legacyPreferences.getString(LEGACY_TOKEN_KEY, null) ?: return
+
+        if (legacyToken.isBlank()) {
+            legacyPreferences.edit().remove(LEGACY_TOKEN_KEY).apply()
+            return
+        }
+
+        // Do not destroy the only usable session copy if Keystore encryption fails.
+        // A later app launch can retry the migration safely.
         try {
-            if (legacyToken.isNotBlank()) {
-                SecureTokenStore.save(applicationContext, legacyToken)
-                OrderNotificationWorker.schedule(this)
-            }
+            SecureTokenStore.save(applicationContext, legacyToken)
         } catch (error: Exception) {
             android.util.Log.e("FreshCartBridge", "Unable to migrate previous session token", error)
-        } finally {
-            // Always remove the old plaintext value, even if encryption fails.
-            legacyPreferences.edit().remove(LEGACY_TOKEN_KEY).apply()
+            return
+        }
+
+        // Once ciphertext is persisted, remove the plaintext even if scheduling
+        // background notifications fails; notification setup must not affect auth.
+        legacyPreferences.edit().remove(LEGACY_TOKEN_KEY).apply()
+        try {
+            OrderNotificationWorker.schedule(this)
+        } catch (error: Exception) {
+            android.util.Log.e("FreshCartBridge", "Unable to schedule order notifications", error)
         }
     }
 

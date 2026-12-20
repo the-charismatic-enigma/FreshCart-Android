@@ -389,3 +389,104 @@ jobs:
             exit 1
           }
           Write-Host "Static checks and QA artifact verification passed."
+
+  api29-runner-readiness:
+    name: Inspect self-hosted Android 10 emulator readiness
+    needs: handover-qa
+    runs-on: [self-hosted, Windows, X64, freshcart]
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Inspect SDK, API 29 image, AVDs and host capacity (read-only)
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Continue"
+          $Report = @()
+          $Report += "FreshCart API 29 self-hosted runner readiness"
+          $Report += "Timestamp UTC: $([DateTime]::UtcNow.ToString('o'))"
+          $Candidates = @()
+          if ($env:ANDROID_SDK_ROOT) { $Candidates += $env:ANDROID_SDK_ROOT }
+          if ($env:ANDROID_HOME) { $Candidates += $env:ANDROID_HOME }
+          if ($env:LOCALAPPDATA) { $Candidates += (Join-Path $env:LOCALAPPDATA "Android\Sdk") }
+          if (Test-Path "C:\Users") {
+            $Candidates += Get-ChildItem "C:\Users" -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object { Join-Path $_.FullName "AppData\Local\Android\Sdk" }
+          }
+          $Candidates += @("C:\Android\Sdk", "D:\Android\Sdk", "D:\CE-TECHNOLOGIES\Android\Sdk")
+          $SdkRoot = $null
+          foreach ($Candidate in ($Candidates | Select-Object -Unique)) {
+            try {
+              if ((Test-Path -LiteralPath $Candidate -PathType Container -ErrorAction Stop) -and
+                  (Test-Path (Join-Path $Candidate "platform-tools\adb.exe"))) {
+                $SdkRoot = $Candidate
+                break
+              }
+            } catch {}
+          }
+          if (-not $SdkRoot) {
+            $Report += "SDK_ROOT: NOT FOUND"
+          } else {
+            $Report += "SDK_ROOT: $SdkRoot"
+            $Emulator = Join-Path $SdkRoot "emulator\emulator.exe"
+            $SdkManagerCandidates = @(
+              (Join-Path $SdkRoot "cmdline-tools\latest\bin\sdkmanager.bat"),
+              (Join-Path $SdkRoot "tools\bin\sdkmanager.bat")
+            )
+            $SdkManager = $SdkManagerCandidates | Where-Object { Test-Path $_ -PathType Leaf } | Select-Object -First 1
+            $Report += "ADB: $(if (Test-Path (Join-Path $SdkRoot 'platform-tools\adb.exe')) { 'PRESENT' } else { 'MISSING' })"
+            $Report += "EMULATOR: $(if (Test-Path $Emulator -PathType Leaf) { 'PRESENT' } else { 'MISSING' })"
+            $Report += "SDKMANAGER: $(if ($SdkManager) { $SdkManager } else { 'MISSING' })"
+            foreach ($Relative in @(
+              "platforms\android-29\android.jar",
+              "system-images\android-29\google_apis\x86_64\system.img",
+              "build-tools\36.0.0\aapt.exe",
+              "build-tools\36.0.0\apksigner.bat"
+            )) {
+              $Report += "$Relative : $(if (Test-Path (Join-Path $SdkRoot $Relative) -PathType Leaf) { 'PRESENT' } else { 'MISSING' })"
+            }
+            if (Test-Path $Emulator -PathType Leaf) {
+              $Report += "AVD_LIST:"
+              $Report += @(& $Emulator -list-avds 2>&1 | ForEach-Object { "$_" })
+              $Report += "EMULATOR_ACCEL_CHECK:"
+              $Report += @(& $Emulator -accel-check 2>&1 | ForEach-Object { "$_" })
+            }
+            if ($SdkManager) {
+              $Report += "SDK_INSTALLED_PACKAGES:"
+              $Report += @(& $SdkManager --list_installed 2>&1 | ForEach-Object { "$_" })
+            }
+          }
+          try {
+            $Os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
+            $Report += "FREE_RAM_GB: $([Math]::Round($Os.FreePhysicalMemory / 1MB, 2))"
+          } catch {
+            $Report += "FREE_RAM: UNAVAILABLE ($($_.Exception.Message))"
+          }
+          try {
+            $Volume = Get-Volume -DriveLetter D -ErrorAction Stop
+            $Report += "D_FREE_GB: $([Math]::Round($Volume.SizeRemaining / 1GB, 2))"
+          } catch {
+            $Report += "D_FREE: UNAVAILABLE ($($_.Exception.Message))"
+          }
+          try {
+            $Cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1
+            $Report += "VIRTUALIZATION_FIRMWARE: $($Cpu.VirtualizationFirmwareEnabled)"
+            $Report += "SLAT: $($Cpu.SecondLevelAddressTranslationExtensions)"
+            $Report += "HYPERVISOR_PRESENT: $((Get-CimInstance Win32_ComputerSystem).HypervisorPresent)"
+          } catch {
+            $Report += "VIRTUALIZATION_QUERY: UNAVAILABLE ($($_.Exception.Message))"
+          }
+          $Report += ""
+          $Report += "Safety: read-only inspection only. No SDK packages downloaded, no licences accepted, no AVDs created or changed, and no emulator started."
+          $Report | Set-Content -Path api29-runner-readiness.txt -Encoding UTF8
+          $Report | ForEach-Object { Write-Host $_ }
+
+      - name: Upload API 29 runner readiness report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-API29-Runner-Readiness
+          path: api29-runner-readiness.txt
+          if-no-files-found: warn
+          retention-days: 30

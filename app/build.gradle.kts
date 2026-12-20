@@ -39,7 +39,7 @@ android {
         versionName = "1.2.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Isolate the test APK from any older QA test package already installed on a handset.
-        testApplicationId = "com.cetechnologies.freshcart.cloudqa.instrumentation"
+        testApplicationId = "com.cetechnologies.freshcart.cloudqa2.instrumentation"
         manifestPlaceholders["appLabel"] = "FreshCart"
     }
 
@@ -50,10 +50,10 @@ android {
             manifestPlaceholders["appLabel"] = "FreshCart Recovery 2"
         }
 
-        // Separate install identity: Cloud QA cannot replace Recovery 2 or its data.
+        // Separate install identity: Cloud QA 2 uses a fresh install identity and cannot replace Recovery 2 or earlier Cloud QA data.
         create("qa") {
             initWith(getByName("debug"))
-            applicationIdSuffix = ".cloudqa"
+            applicationIdSuffix = ".cloudqa2"
             versionNameSuffix = "-cloudqa"
             manifestPlaceholders["appLabel"] = "FreshCart Cloud QA"
         }

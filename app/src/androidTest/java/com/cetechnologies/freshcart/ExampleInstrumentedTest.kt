@@ -110,7 +110,6 @@ class ExampleInstrumentedTest {
     @Test
     fun systemBackClosesProductDetailOverlayWithoutExitingActivity() {
         val pageLoaded = CountDownLatch(1)
-        val overlayState = AtomicReference<String?>()
         lateinit var webViewUnderTest: WebView
         val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)
@@ -147,7 +146,6 @@ class ExampleInstrumentedTest {
     @Test
     fun systemBackClosesCartOverlayWithoutExitingActivity() {
         val pageLoaded = CountDownLatch(1)
-        val cartState = AtomicReference<String?>()
         lateinit var webViewUnderTest: WebView
         val launchIntent = Intent(InstrumentationRegistry.getInstrumentation().targetContext, MainActivity::class.java)
             .putExtra(MainActivity.EXTRA_QA_TEST_MODE, true)

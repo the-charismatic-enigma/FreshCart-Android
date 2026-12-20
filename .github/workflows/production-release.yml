@@ -71,9 +71,37 @@ jobs:
           test -s "$APK"
           test -s "$AAB"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          # The project's existing PKCS#12 release key is self-signed. Verify the
-          # JAR signature, but do not make public-CA trust warnings fatal.
-          jarsigner -verify "$AAB"
+          # AABs are JAR-signed. Require signature metadata as well as a
+          # successful verification; a plain unsigned archive must not pass.
+          jar tf "$AAB" | grep -Eiq '^META-INF/[^/]+\\.(SF|RSA|DSA|EC)
+
+      - name: Record artifact checksums
+        run: |
+          cd app/build/outputs
+          find apk/release bundle/release -type f \( -name '*.apk' -o -name '*.aab' \) -print0 | sort -z | xargs -0 sha256sum > release-sha256.txt
+          cat release-sha256.txt
+
+      - name: Upload signed release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-Production-Release
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/release-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/freshcart-demo-release.p12"
+
+          # The existing release key is self-signed, so public-CA trust warnings
+          # are expected and must not be promoted to errors with -strict.
+          jarsigner -verify "$AAB" > "$RUNNER_TEMP/aab-signature-verification.txt" 2>&1
+          cat "$RUNNER_TEMP/aab-signature-verification.txt"
+          grep -Fq "jar verified." "$RUNNER_TEMP/aab-signature-verification.txt"
           echo "APK and AAB signatures verified."
 
       - name: Record artifact checksums

@@ -71,7 +71,9 @@ jobs:
           test -s "$APK"
           test -s "$AAB"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          jarsigner -verify -strict "$AAB"
+          # The project's existing PKCS#12 release key is self-signed. Verify the
+          # JAR signature, but do not make public-CA trust warnings fatal.
+          jarsigner -verify "$AAB"
           echo "APK and AAB signatures verified."
 
       - name: Record artifact checksums

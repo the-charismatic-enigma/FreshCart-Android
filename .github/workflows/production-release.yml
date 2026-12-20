@@ -18,22 +18,17 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-
       - name: Install required Android SDK packages
         run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
-
       - name: Configure Gradle
         uses: gradle/actions/setup-gradle@v4
-
       - name: Validate signing secrets and materialize keystore
         shell: bash
         env:
@@ -58,10 +53,8 @@ jobs:
           echo "FRESHCART_RELEASE_KEY_ALIAS=$RELEASE_KEY_ALIAS" >> "$GITHUB_ENV"
           echo "FRESHCART_RELEASE_KEY_PASSWORD=$RELEASE_KEY_PASSWORD" >> "$GITHUB_ENV"
           echo "Signing keystore materialized in runner temporary storage."
-
       - name: Build signed release APK and AAB
         run: ./gradlew --no-daemon --stacktrace assembleRelease bundleRelease
-
       - name: Verify APK and AAB signatures
         shell: bash
         run: |
@@ -71,18 +64,16 @@ jobs:
           test -s "$APK"
           test -s "$AAB"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
-          jar tf "$AAB" | grep -Eiq '^META-INF/[^/]+\\.(SF|RSA|DSA|EC)$'
+          jar tf "$AAB" | grep -Eiq '^META-INF/[^/]+\.(SF|RSA|DSA|EC)$'
           jarsigner -verify "$AAB" > "$RUNNER_TEMP/aab-signature-verification.txt" 2>&1
           cat "$RUNNER_TEMP/aab-signature-verification.txt"
           grep -Fq "jar verified." "$RUNNER_TEMP/aab-signature-verification.txt"
           echo "APK and AAB signatures verified."
-
       - name: Record artifact checksums
         run: |
           cd app/build/outputs
-          find apk/release bundle/release -type f \\( -name '*.apk' -o -name '*.aab' \\) -print0 | sort -z | xargs -0 sha256sum > release-sha256.txt
+          find apk/release bundle/release -type f \( -name '*.apk' -o -name '*.aab' \) -print0 | sort -z | xargs -0 sha256sum > release-sha256.txt
           cat release-sha256.txt
-
       - name: Upload signed release artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -93,7 +84,6 @@ jobs:
             app/build/outputs/release-sha256.txt
           if-no-files-found: error
           retention-days: 14
-
       - name: Remove temporary signing material
         if: always()
         shell: bash

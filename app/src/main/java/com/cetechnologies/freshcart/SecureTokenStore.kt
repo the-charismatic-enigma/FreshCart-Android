@@ -32,10 +32,11 @@ internal object SecureTokenStore {
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val encrypted = cipher.doFinal(token.toByteArray(StandardCharsets.UTF_8))
         val preferences = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
-        preferences.edit()
+        val persisted = preferences.edit()
             .putString(VALUE_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .putString(VALUE_CIPHERTEXT, Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .apply()
+            .commit()
+        check(persisted) { "Unable to persist the encrypted session token." }
     }
 
     @Synchronized

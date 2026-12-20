@@ -1,0 +1,391 @@
+name: FreshCart Handover QA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [automation/freshcart-handover-pipeline-v1]
+
+permissions:
+  contents: read
+
+jobs:
+  handover-qa:
+    name: Security audit, Android QA build and artifact verification
+    runs-on: [self-hosted, Windows, X64, freshcart]
+    timeout-minutes: 60
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select installed JDK without modifying runner toolchains
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Java = Get-Command java.exe -ErrorAction Stop
+          $JavaBin = Split-Path -Parent $Java.Source
+          $JavaHome = Split-Path -Parent $JavaBin
+          if (-not (Test-Path (Join-Path $JavaHome "bin\javac.exe"))) {
+            throw "A full JDK is required; java.exe was found at $($Java.Source), but javac.exe is missing under $JavaHome."
+          }
+          "JAVA_HOME=$JavaHome" | Add-Content $env:GITHUB_ENV
+          "$JavaBin" | Add-Content $env:GITHUB_PATH
+          & (Join-Path $JavaBin "java.exe") -version
+          & (Join-Path $JavaBin "javac.exe") -version
+
+      - name: Locate preinstalled Android SDK
+        timeout-minutes: 5
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          # Reuse the SDK already installed on this self-hosted Windows machine.
+          # Do not download packages or attempt to accept Google's licence terms in CI.
+          $Candidates = @()
+          if ($env:ANDROID_SDK_ROOT) { $Candidates += $env:ANDROID_SDK_ROOT }
+          if ($env:ANDROID_HOME) { $Candidates += $env:ANDROID_HOME }
+          if ($env:LOCALAPPDATA) { $Candidates += (Join-Path $env:LOCALAPPDATA "Android\Sdk") }
+          # The runner is a Windows service (NETWORK SERVICE), so its profile
+          # is not the interactive developer's profile. Discover standard SDK
+          # installs under local Windows user profiles without changing ACLs.
+          if (Test-Path "C:\Users") {
+            $Candidates += Get-ChildItem "C:\Users" -Directory -ErrorAction SilentlyContinue |
+              ForEach-Object { Join-Path $_.FullName "AppData\Local\Android\Sdk" }
+          }
+          $Candidates += @("C:\Android\Sdk", "D:\Android\Sdk", "D:\CE-TECHNOLOGIES\Android\Sdk")
+          $Candidates += (Join-Path $env:USERPROFILE ".android\freshcart-sdk")
+          $SdkRoot = $null
+          foreach ($Candidate in ($Candidates | Select-Object -Unique)) {
+            # Some interactive profiles are intentionally inaccessible to the
+            # NETWORK SERVICE account. Skip those candidates instead of
+            # terminating the entire SDK discovery step.
+            try {
+              if (-not (Test-Path -LiteralPath $Candidate -PathType Container -ErrorAction Stop)) { continue }
+              $RequiredPackages = @(
+                (Join-Path $Candidate "platform-tools\adb.exe"),
+                (Join-Path $Candidate "platforms\android-36\android.jar"),
+                (Join-Path $Candidate "build-tools\36.0.0\aapt.exe"),
+                (Join-Path $Candidate "build-tools\36.0.0\apksigner.bat")
+              )
+              $MissingPackages = @()
+              foreach ($Package in $RequiredPackages) {
+                try {
+                  if (-not (Test-Path -LiteralPath $Package -PathType Leaf -ErrorAction Stop)) {
+                    $MissingPackages += $Package
+                  }
+                } catch {
+                  $MissingPackages += $Package
+                }
+              }
+              if ($MissingPackages.Count -eq 0) {
+                $SdkRoot = $Candidate
+                break
+              }
+            } catch {
+              Write-Host "Skipping inaccessible SDK candidate: $Candidate"
+              continue
+            }
+          }
+          if (-not $SdkRoot) {
+            throw "No complete Android SDK (platform 36, build-tools 36.0.0, platform-tools) was found. Install these packages and accept their licences once in Android Studio on this runner, then rerun QA."
+          }
+          "ANDROID_HOME=$SdkRoot" | Add-Content $env:GITHUB_ENV
+          "ANDROID_SDK_ROOT=$SdkRoot" | Add-Content $env:GITHUB_ENV
+          "$SdkRoot\platform-tools" | Add-Content $env:GITHUB_PATH
+          "$SdkRoot\build-tools\36.0.0" | Add-Content $env:GITHUB_PATH
+          if (Test-Path (Join-Path $SdkRoot "cmdline-tools\latest\bin")) {
+            (Join-Path $SdkRoot "cmdline-tools\latest\bin") | Add-Content $env:GITHUB_PATH
+          }
+          Write-Host "Reusing complete, preinstalled Android SDK: $SdkRoot"
+          Write-Host "Verified adb, android.jar, aapt and apksigner; no SDK downloads or licence prompts required."
+
+      - name: Configure Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Add Git Bash to PATH
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $GitBin = "C:\Program Files\Git\bin"
+          if (-not (Test-Path (Join-Path $GitBin "bash.exe"))) { throw "Git Bash was not found at $GitBin." }
+          $GitBin | Add-Content $env:GITHUB_PATH
+
+      - name: Static handover security audit
+        id: audit
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from pathlib import Path
+          import os
+
+          main = Path("app/src/main/java/com/cetechnologies/freshcart/MainActivity.kt").read_text(encoding="utf-8")
+          worker = Path("app/src/main/java/com/cetechnologies/freshcart/OrderNotificationWorker.kt").read_text(encoding="utf-8")
+          activity = Path("app/src/main/java/com/cetechnologies/freshcart/PremiumOrdersActivity.kt").read_text(encoding="utf-8")
+          secure_store = Path("app/src/main/java/com/cetechnologies/freshcart/SecureTokenStore.kt").read_text(encoding="utf-8")
+          manifest = Path("app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+          backup = Path("app/src/main/res/xml/backup_rules.xml").read_text(encoding="utf-8")
+          extraction = Path("app/src/main/res/xml/data_extraction_rules.xml").read_text(encoding="utf-8")
+
+          blockers = []
+          warnings = []
+          checks = []
+
+          legacy_bridge = "addJavascriptInterface" in main
+          message_bridge = "WebViewCompat.addWebMessageListener" in main
+          trusted_origin = all(x in main for x in ("TRUSTED_ORIGIN_RULES", "TRUSTED_HOSTS", "sourceOrigin", "isMainFrame"))
+          navigation_guard = "shouldOverrideUrlLoading" in main and "isTrustedUrl" in main
+          bridge_ok = not legacy_bridge and message_bridge and trusted_origin and navigation_guard
+          if not bridge_ok:
+              blockers.append("WebView bridge must use origin-restricted WebMessageListener, verify the main-frame source origin, and block untrusted top-level navigation.")
+          checks.append(("WebView bridge and trusted-origin enforcement", "PASS" if bridge_ok else "BLOCKER"))
+
+          plain_token = ('putString("auth_token"' in main or 'putString(KEY_TOKEN' in worker or
+                         'getString(KEY_TOKEN' in worker or 'EXTRA_TOKEN' in activity)
+          keystore_ok = ("AndroidKeyStore" in secure_store and "AES/GCM/NoPadding" in secure_store and
+                         "SecureTokenStore.save" in main and "SecureTokenStore.read" in worker and
+                         "SecureTokenStore.read" in activity)
+          token_ok = not plain_token and keystore_ok
+          if not token_ok:
+              blockers.append("Session token must be encrypted with an Android Keystore-backed key and must not be stored or passed in plain preferences/intents.")
+          checks.append(("Android Keystore-backed session-token storage", "PASS" if token_ok else "BLOCKER"))
+
+          legacy_migration_ok = ('getString(LEGACY_TOKEN_KEY' in main and
+                                 'remove(LEGACY_TOKEN_KEY)' in main and
+                                 'SecureTokenStore.save(applicationContext, legacyToken)' in main)
+          if not legacy_migration_ok:
+              blockers.append("Existing plaintext session tokens must be migrated to protected storage and removed from the legacy preference.")
+          checks.append(("Legacy plaintext-token cleanup", "PASS" if legacy_migration_ok else "BLOCKER"))
+
+          backup_enabled = 'android:allowBackup="true"' in manifest
+          secure_backup_excluded = ('path="freshcart_secure_tokens.xml"' in backup and
+                                    'path="freshcart_secure_tokens.xml"' in extraction)
+          status_backup_excluded = ('path="freshcart_notifications.xml"' in backup and
+                                    'path="freshcart_notifications.xml"' in extraction)
+          backup_ok = not backup_enabled or (secure_backup_excluded and status_backup_excluded)
+          if not backup_ok:
+              blockers.append("Sensitive FreshCart preferences must be excluded from legacy backup, cloud backup and device transfer.")
+          checks.append(("Private preference backup exclusions", "PASS" if backup_ok else "BLOCKER"))
+
+          cleartext = 'android:usesCleartextTraffic="true"' in manifest
+          checks.append(("Cleartext traffic explicitly enabled", "BLOCKER" if cleartext else "PASS"))
+          if cleartext:
+              blockers.append("Manifest explicitly enables cleartext network traffic.")
+
+          report = [
+              "# FreshCart Handover QA Report",
+              "",
+              "This report is an automated static preflight, not a penetration test or proof of production readiness.",
+              "",
+              "## Checks",
+              "",
+              "| Check | Result |",
+              "|---|---|",
+          ]
+          report += [f"| {name} | {result} |" for name, result in checks]
+          report += ["", "## Release blockers", ""]
+          report += [f"- {item}" for item in blockers] or ["- None detected by these static checks."]
+          report += ["", "## Warnings", ""]
+          report += [f"- {item}" for item in warnings] or ["- None."]
+          report += ["", "## Scope", "", "- Demo/test mode only; use synthetic accounts and data.", "- No real payments, customer data, or fulfilment.", "- The QA APK is separately identified and is not a Play Store or production release.", ""]
+          Path("handover-report.md").write_text("\n".join(report), encoding="utf-8")
+          Path("handover-blockers.txt").write_text("\n".join(blockers) if blockers else "No static blockers detected.", encoding="utf-8")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+              f.write(f"blockers={'true' if blockers else 'false'}\n")
+          print("\n".join(report))
+          PY
+
+      - name: Run Android lint, unit tests and build isolated QA APK
+        id: qa_build
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          # Capture native output through cmd.exe to preserve the real Gradle failure details.
+          & cmd.exe /d /c ".\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace > gradle-build.log 2>&1"
+          $GradleExitCode = $LASTEXITCODE
+          if (Test-Path gradle-build.log) { Get-Content gradle-build.log | ForEach-Object { Write-Host $_ } }
+          if ($GradleExitCode -ne 0) { exit $GradleExitCode }
+
+      - name: Run connected Android instrumentation tests on attached handset
+        id: device_tests
+        if: always() && steps.qa_build.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+          if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
+          & $Adb start-server
+          $DeviceOutput = & $Adb devices -l 2>&1
+          $DeviceOutput | Set-Content -Path connected-device-adb.txt
+          $DeviceOutput | ForEach-Object { Write-Host $_ }
+          $Authorized = @($DeviceOutput | Where-Object { $_ -match '^\S+\s+device(\s|$)' })
+          if ($Authorized.Count -lt 1) {
+            throw "No authorized Android handset is visible to the FreshCart runner. Check USB debugging authorization and reconnect the device."
+          }
+          & cmd.exe /d /c ".\gradlew.bat connectedQaAndroidTest --no-daemon --stacktrace > connected-device-tests.log 2>&1"
+          $TestExitCode = $LASTEXITCODE
+          if (Test-Path connected-device-tests.log) { Get-Content connected-device-tests.log | ForEach-Object { Write-Host $_ } }
+          if ($TestExitCode -ne 0) { throw "connectedQaAndroidTest failed with exit code $TestExitCode." }
+
+          # The Android Gradle Plugin can log a device-runner install failure while
+          # still returning Gradle exit code 0. Treat runner/install errors as hard failures.
+          if (-not (Test-Path "connected-device-tests.log" -PathType Leaf)) {
+            throw "Connected instrumentation log was not created."
+          }
+          $TestLog = Get-Content "connected-device-tests.log" -Raw
+          if ($TestLog -match '(?im)AndroidTestRunner failed|INSTALL_FAILED|failed to install APK|Unable to install') {
+            throw "Android instrumentation runner reported an APK installation or execution failure."
+          }
+
+          $ReportPath = "app/build/reports/androidTests/connected/qa/index.html"
+          if (-not (Test-Path $ReportPath -PathType Leaf)) {
+            throw "Connected Android instrumentation HTML report is missing."
+          }
+          $ReportHtml = Get-Content $ReportPath -Raw
+          $ReportText = [System.Net.WebUtility]::HtmlDecode([regex]::Replace($ReportHtml, '<[^>]+>', ' '))
+          $TestsMatch = [regex]::Match($ReportText, '(?s)(\d+)\s+tests')
+          $FailuresMatch = [regex]::Match($ReportText, '(?s)(\d+)\s+failures')
+          if (-not $TestsMatch.Success -or [int]$TestsMatch.Groups[1].Value -lt 1) {
+            throw "Connected instrumentation report contains zero executed tests; refusing a false-positive pass."
+          }
+          if (-not $FailuresMatch.Success -or [int]$FailuresMatch.Groups[1].Value -ne 0) {
+            throw "Connected instrumentation report is missing a clean zero-failure summary."
+          }
+          Write-Host "Connected Android instrumentation report verified: $($TestsMatch.Groups[1].Value) tests, zero failures."
+
+      - name: Install and launch QA app on the connected handset
+        id: device_deploy
+        if: steps.device_tests.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+          $Package = "com.cetechnologies.freshcart.cloudqa"
+          $Apk = "app/build/outputs/apk/qa/app-qa.apk"
+          if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
+          $Connected = @(& $Adb devices | Where-Object { $_ -match '^\S+\s+device$' })
+          if ($Connected.Count -lt 1) { throw "No authorized handset is connected for QA deployment." }
+          $DeviceSerial = ($Connected[0] -split '\s+')[0]
+          "Target device: $DeviceSerial" | Set-Content device-deployment.log
+          if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK missing: $Apk" }
+          & $Adb -s $DeviceSerial get-state
+          if ($LASTEXITCODE -ne 0) { throw "Target handset is not authorized/online over ADB." }
+          & $Adb -s $DeviceSerial install -r $Apk
+          if ($LASTEXITCODE -ne 0) { throw "ADB installation of the QA app failed." }
+          $Installed = & $Adb -s $DeviceSerial shell pm path $Package
+          if ($LASTEXITCODE -ne 0 -or -not ($Installed -match '^package:')) {
+            throw "QA package was not found after installation."
+          }
+          & $Adb -s $DeviceSerial shell monkey -p $Package -c android.intent.category.LAUNCHER 1
+          if ($LASTEXITCODE -ne 0) { throw "QA app launcher command failed." }
+          Start-Sleep -Seconds 2
+          $AppProcess = & $Adb -s $DeviceSerial shell pidof $Package
+          if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace(($AppProcess -join ""))) {
+            throw "QA launcher command returned, but the FreshCart QA app process was not detected."
+          }
+          "QA package installed, verified, launched, and process detected (PID: $($AppProcess -join ' '))." | Set-Content device-deployment.log
+
+      - name: Verify QA APK identity, signature and checksum
+        id: verify
+        if: always() && steps.qa_build.outcome == 'success'
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        run: |
+          $ErrorActionPreference = "Stop"
+          $Apk = "app/build/outputs/apk/qa/app-qa.apk"
+          "Starting QA APK verification." | Set-Content -Path apk-verification.log
+          try {
+            if (-not (Test-Path $Apk -PathType Leaf)) { throw "QA APK was not created." }
+            $BuildTools = Join-Path $env:ANDROID_HOME "build-tools\36.0.0"
+            $ApkSigner = Join-Path $BuildTools "apksigner.bat"
+            $Aapt = Join-Path $BuildTools "aapt.exe"
+            if (-not (Test-Path $ApkSigner -PathType Leaf)) { throw "apksigner.bat missing: $ApkSigner" }
+            if (-not (Test-Path $Aapt -PathType Leaf)) { throw "aapt.exe missing: $Aapt" }
+
+            # Reuse the JDK selected and verified earlier in this workflow.
+            "Using selected JDK: $env:JAVA_HOME" | Add-Content apk-verification.log
+            & $ApkSigner verify --verbose --print-certs $Apk *> apk-signature.txt
+            $SignerExit = $LASTEXITCODE
+            Get-Content apk-signature.txt | Add-Content apk-verification.log
+            if ($SignerExit -ne 0) { throw "apksigner verify failed with exit code $SignerExit." }
+
+            & $Aapt dump badging $Apk *> apk-metadata.txt
+            $AaptExit = $LASTEXITCODE
+            Get-Content apk-metadata.txt | Add-Content apk-verification.log
+            if ($AaptExit -ne 0) { throw "aapt dump badging failed with exit code $AaptExit." }
+            if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa'")) {
+              throw "Unexpected APK application ID. Expected com.cetechnologies.freshcart.cloudqa."
+            }
+            $Hash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
+            "$Hash  $Apk" | Set-Content -Path checksums.sha256 -Encoding ascii
+            @"
+          FreshCart Cloud QA — controlled demo build
+
+          This is a QA-only Android build. Install only on a test device.
+          Use synthetic test accounts and sample data.
+          Do not enter real customer information or payment details.
+          Checkout and order statuses are simulations; no real fulfilment occurs.
+          This is not a Play Store release.
+          "@ | Set-Content -Path handover-instructions.txt -Encoding utf8
+            "APK signature, package identity and SHA-256 verification passed." | Add-Content apk-verification.log
+          } catch {
+            ("VERIFICATION FAILURE: " + $_.Exception.Message) | Add-Content apk-verification.log
+            throw
+          }
+
+      - name: Upload QA APK and full diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: FreshCart-Handover-QA
+          path: |
+            app/build/outputs/apk/qa/app-qa.apk
+            handover-report.md
+            handover-blockers.txt
+            handover-instructions.txt
+            checksums.sha256
+            apk-signature.txt
+            apk-metadata.txt
+            apk-verification.log
+            gradle-build.log
+            connected-device-adb.txt
+            connected-device-tests.log
+            device-deployment.log
+            monkey-launch.log
+            app-process.log
+            app/build/reports/
+            app/build/test-results/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Enforce handover gate
+        if: always()
+        shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
+        env:
+          AUDIT_OUTCOME: ${{ steps.audit.outcome }}
+          AUDIT_BLOCKERS: ${{ steps.audit.outputs.blockers }}
+          BUILD_OUTCOME: ${{ steps.qa_build.outcome }}
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          DEVICE_TEST_OUTCOME: ${{ steps.device_tests.outcome }}
+          DEVICE_DEPLOY_OUTCOME: ${{ steps.device_deploy.outcome }}
+        run: |
+          if ($env:AUDIT_OUTCOME -ne "success") {
+            Write-Error "Static security audit did not complete successfully."
+            exit 1
+          }
+          if ($env:BUILD_OUTCOME -ne "success") {
+            Write-Error "Android lint, tests, or QA build did not pass."
+            exit 1
+          }
+          if ($env:VERIFY_OUTCOME -ne "success") {
+            Write-Error "QA APK signature or metadata verification did not pass."
+            exit 1
+          }
+          if ($env:DEVICE_TEST_OUTCOME -ne "success") {
+            Write-Error "Connected Android instrumentation tests did not pass on the attached handset."
+            exit 1
+          }
+          if ($env:DEVICE_DEPLOY_OUTCOME -ne "success") {
+            Write-Error "QA APK was not successfully installed and launched on the attached handset."
+            exit 1
+          }
+          if ($env:AUDIT_BLOCKERS -eq "true") {
+            Write-Error "Static security blockers remain. QA artifact is for controlled testing only; handover is blocked."
+            exit 1
+          }
+          Write-Host "Static checks and QA artifact verification passed."

@@ -452,10 +452,8 @@ jobs:
               $Report += "EMULATOR_ACCEL_CHECK:"
               $Report += @(& $Emulator -accel-check 2>&1 | ForEach-Object { "$_" })
             }
-            if ($SdkManager) {
-              $Report += "SDK_INSTALLED_PACKAGES:"
-              $Report += @(& $SdkManager --list_installed 2>&1 | ForEach-Object { "$_" })
-            }
+            # Do not invoke sdkmanager: it may bootstrap Android CLI and write SDK lock files.
+            # Required API 29 packages are checked directly by file presence above.
           }
           try {
             $Os = Get-CimInstance Win32_OperatingSystem -ErrorAction Stop
@@ -481,6 +479,8 @@ jobs:
           $Report += "Safety: read-only inspection only. No SDK packages downloaded, no licences accepted, no AVDs created or changed, and no emulator started."
           $Report | Set-Content -Path api29-runner-readiness.txt -Encoding UTF8
           $Report | ForEach-Object { Write-Host $_ }
+          # Missing API 29 prerequisites are findings, not workflow execution failures.
+          exit 0
 
       - name: Upload API 29 runner readiness report
         if: always()

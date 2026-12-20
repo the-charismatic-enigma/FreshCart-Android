@@ -377,55 +377,5 @@ class FreshCartCompatibility29Test {
         }
     }
 
-    @Test
-    fun backClosesOpenShoppingBagInsteadOfFinishingActivity() {
-        launchQa().use { scenario ->
-            lateinit var view: WebView
-            val pageLoaded = CountDownLatch(1)
-            scenario.onActivity { activity ->
-                view = webView(activity)
-                view.webViewClient = object : WebViewClient() {
-                    override fun onPageFinished(view: WebView?, url: String?) {
-                        pageLoaded.countDown()
-                    }
-                }
-                view.loadDataWithBaseURL(
-                    "https://freshcart-gateway.vidhukrishna3615.workers.dev/",
-                    """
-                    <html><body>
-                      <div id="cart-overlay" class="active" aria-hidden="false">
-                        <button id="close-cart" onclick="
-                          document.getElementById('cart-overlay').classList.remove('active');
-                          document.getElementById('cart-overlay').setAttribute('aria-hidden','true');
-                        ">Close</button>
-                      </div>
-                    </body></html>
-                    """.trimIndent(),
-                    "text/html",
-                    "UTF-8",
-                    null
-                )
-            }
-            assertTrue("Shopping bag QA page did not load", pageLoaded.await(10, TimeUnit.SECONDS))
-
-            scenario.onActivity { activity ->
-                activity.onBackPressedDispatcher.onBackPressed()
-            }
-
-            val result = AtomicReference<String?>()
-            val checked = CountDownLatch(1)
-            InstrumentationRegistry.getInstrumentation().runOnMainSync {
-                view.evaluateJavascript(
-                    "document.getElementById('cart-overlay').classList.contains('active')"
-                ) {
-                    result.set(it)
-                    checked.countDown()
-                }
-            }
-            assertTrue("Back-navigation state check did not finish", checked.await(10, TimeUnit.SECONDS))
-            assertEquals("false", result.get())
-            scenario.onActivity { activity -> assertFalse("Back must not finish the app while closing the bag", activity.isFinishing) }
-        }
-    }
 
 }

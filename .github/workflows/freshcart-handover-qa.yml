@@ -256,7 +256,7 @@ jobs:
         run: |
           $ErrorActionPreference = "Stop"
           $Adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
-          $Package = "com.cetechnologies.freshcart.cloudqa"
+          $Package = "com.cetechnologies.freshcart.cloudqa2"
           $Apk = "app/build/outputs/apk/qa/app-qa.apk"
           if (-not (Test-Path $Adb -PathType Leaf)) { throw "adb.exe not found: $Adb" }
           $Connected = @(& $Adb devices | Where-Object { $_ -match '^\S+\s+device$' })
@@ -308,8 +308,8 @@ jobs:
             $AaptExit = $LASTEXITCODE
             Get-Content apk-metadata.txt | Add-Content apk-verification.log
             if ($AaptExit -ne 0) { throw "aapt dump badging failed with exit code $AaptExit." }
-            if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa'")) {
-              throw "Unexpected APK application ID. Expected com.cetechnologies.freshcart.cloudqa."
+            if (-not (Select-String -Path apk-metadata.txt -Pattern "package: name='com.cetechnologies.freshcart.cloudqa2'")) {
+              throw "Unexpected APK application ID. Expected com.cetechnologies.freshcart.cloudqa2."
             }
             $Hash = (Get-FileHash -Path $Apk -Algorithm SHA256).Hash
             "$Hash  $Apk" | Set-Content -Path checksums.sha256 -Encoding ascii

@@ -469,9 +469,19 @@ jobs:
           }
           try {
             $Cpu = Get-CimInstance Win32_Processor -ErrorAction Stop | Select-Object -First 1
+            $Computer = Get-CimInstance Win32_ComputerSystem -ErrorAction Stop
+            $Bios = Get-CimInstance Win32_BIOS -ErrorAction Stop
+            $Report += "CPU_NAME: $($Cpu.Name)"
+            $Report += "CPU_MANUFACTURER: $($Cpu.Manufacturer)"
+            $Report += "CPU_CORES: $($Cpu.NumberOfCores)"
+            $Report += "CPU_LOGICAL_PROCESSORS: $($Cpu.NumberOfLogicalProcessors)"
+            $Report += "VM_MONITOR_MODE_EXTENSIONS: $($Cpu.VMMonitorModeExtensions)"
             $Report += "VIRTUALIZATION_FIRMWARE: $($Cpu.VirtualizationFirmwareEnabled)"
             $Report += "SLAT: $($Cpu.SecondLevelAddressTranslationExtensions)"
-            $Report += "HYPERVISOR_PRESENT: $((Get-CimInstance Win32_ComputerSystem).HypervisorPresent)"
+            $Report += "HYPERVISOR_PRESENT: $($Computer.HypervisorPresent)"
+            $Report += "SYSTEM_MODEL: $($Computer.Model)"
+            $Report += "BIOS_MANUFACTURER: $($Bios.Manufacturer)"
+            $Report += "BIOS_VERSION: $($Bios.SMBIOSBIOSVersion)"
           } catch {
             $Report += "VIRTUALIZATION_QUERY: UNAVAILABLE ($($_.Exception.Message))"
           }

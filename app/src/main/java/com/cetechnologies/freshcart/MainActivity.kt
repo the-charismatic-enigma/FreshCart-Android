@@ -6,6 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.Manifest
@@ -14,7 +15,6 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import android.view.Gravity
 import android.view.View
-import android.webkit.JavascriptInterface
 import android.webkit.ServiceWorkerController
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -27,7 +27,11 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import org.json.JSONObject
 
 class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
@@ -37,6 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
+    private var isQaTestMode = false
     private var startupProbeId = 0L
     private val startupHandler = Handler(Looper.getMainLooper())
     private val startupRetry = Runnable {
@@ -46,48 +51,11 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    inner class Bridge {
-        @JavascriptInterface
-        fun syncAuthToken(token: String) {
-            if (token.isBlank()) return
-            getSharedPreferences("freshcart_notifications", MODE_PRIVATE)
-                .edit().putString("auth_token", token).apply()
-            OrderNotificationWorker.schedule(this@MainActivity)
-        }
-
-        @JavascriptInterface
-        fun openOrders(token: String) {
-            syncAuthToken(token)
-            runOnUiThread {
-                if (token.isNotBlank()) {
-                    startActivity(
-                        Intent(this@MainActivity, PremiumOrdersActivity::class.java)
-                            .putExtra(PremiumOrdersActivity.EXTRA_TOKEN, token)
-                    )
-                }
-            }
-        }
-
-        @JavascriptInterface
-        fun onStartupCheck(result: String, probeId: Long) {
-            runOnUiThread {
-                if (probeId != startupProbeId || isFinishing) return@runOnUiThread
-                if (result == "READY") {
-                    mainFrameFailed = false
-                    startupHandler.removeCallbacks(startupRetry)
-                    hideStatusPanel()
-                } else {
-                    mainFrameFailed = true
-                    showServerWait()
-                    scheduleStartupRetry()
-                }
-            }
-        }
-    }
-
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        migrateLegacyToken()
+        isQaTestMode = intent.getBooleanExtra(EXTRA_QA_TEST_MODE, false)
         window.statusBarColor = Color.rgb(16, 37, 27)
         window.navigationBarColor = Color.rgb(16, 37, 27)
 
@@ -148,9 +116,23 @@ class MainActivity : AppCompatActivity() {
             settings.domStorageEnabled = true
             settings.loadsImagesAutomatically = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
-            addJavascriptInterface(Bridge(), "FreshCartNative")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): Boolean {
+                    if (request == null) return true
+                    if (!request.isForMainFrame) return false
+                    return !isTrustedUrl(request.url)
+                }
+
+                @Suppress("DEPRECATION")
+                override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                    val uri = url?.let { runCatching { Uri.parse(it) }.getOrNull() } ?: return true
+                    return !isTrustedUrl(uri)
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     mainFrameFailed = false
@@ -159,6 +141,11 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
+                    if (isQaTestMode) return
+                    if (!nativeBridgeAvailable) {
+                        hideStatusPanel()
+                        return
+                    }
                     startupProbeId += 1
                     val probeId = startupProbeId
                     view?.evaluateJavascript(
@@ -169,26 +156,26 @@ class MainActivity : AppCompatActivity() {
                                 // Treat it as a valid page so the native error overlay does not hide it.
                                 var gatewayWaitPage = /freshcart is opening/.test(body);
                                 if (gatewayWaitPage) {
-                                    window.FreshCartNative.onStartupCheck('READY', id);
+                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'READY',probeId:id}));
                                     return;
                                 }
                                 var startupPage = /application is starting up|starting application|application loading|your application is starting/.test(body);
                                 if (startupPage) {
-                                    window.FreshCartNative.onStartupCheck('WAIT', id);
+                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
                                     return;
                                 }
                                 var finished = false;
                                 var timer = setTimeout(function() {
                                     if (!finished) {
                                         finished = true;
-                                        window.FreshCartNative.onStartupCheck('WAIT', id);
+                                        window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
                                     }
                                 }, 8000);
                                 function finish(result) {
                                     if (finished) return;
                                     finished = true;
                                     clearTimeout(timer);
-                                    window.FreshCartNative.onStartupCheck(result, id);
+                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:result,probeId:id}));
                                 }
                                 fetch('/api/health?__ce_startup_probe=' + Date.now(), {cache:'no-store'})
                                     .then(function(response) {
@@ -201,13 +188,13 @@ class MainActivity : AppCompatActivity() {
                                     })
                                     .catch(function(){ finish('WAIT'); });
                             } catch (e) {
-                                window.FreshCartNative.onStartupCheck('WAIT', id);
+                                window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
                             }
                         })($probeId);""",
                         null
                     )
                     view?.evaluateJavascript(
-                        "(function(){try{var t=localStorage.getItem('freshcartAuthToken');if(t&&window.FreshCartNative)window.FreshCartNative.syncAuthToken(t);}catch(e){}})();", null
+                        "(function(){try{var t=localStorage.getItem('freshcartAuthToken');if(t&&window.FreshCartNative)window.FreshCartNative.postMessage(JSON.stringify({type:'syncAuthToken',token:t}));}catch(e){}})();", null
                     )
                     view?.evaluateJavascript(
                         """(function(){
@@ -238,7 +225,7 @@ class MainActivity : AppCompatActivity() {
                                 e.stopImmediatePropagation();
                                 var t=null;
                                 try{t=localStorage.getItem('freshcartAuthToken')}catch(x){}
-                                if(t&&window.FreshCartNative)window.FreshCartNative.openOrders(t);
+                                if(t&&window.FreshCartNative)window.FreshCartNative.postMessage(JSON.stringify({type:'openOrders',token:t}));
                                 else alert('Please sign in to FreshCart first.');
                             },true);
                         })();""",
@@ -276,6 +263,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        installSecureBridge()
+
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(247, 247, 237))
             addView(webView, FrameLayout.LayoutParams(
@@ -289,13 +278,176 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(root)
 
+        // Handle in-page drawers/dialogs before WebView history. The shopping bag
+        // is a JavaScript overlay, not a browser-history entry; without this check
+        // Android Back can exit the Activity while the bag is open.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (!this@MainActivity::webView.isInitialized) {
+                    finish()
+                    return
+                }
+
+                webView.evaluateJavascript(
+                    """
+                    (function() {
+                        var cart = document.querySelector('#cart-overlay.active');
+                        if (cart) {
+                            var close = document.getElementById('close-cart');
+                            if (close) close.click();
+                            else {
+                                cart.classList.remove('active');
+                                document.body.classList.remove('fc-cart-open');
+                                cart.setAttribute('aria-hidden', 'true');
+                            }
+                            return true;
+                        }
+
+                        var modal = document.querySelector('.fc-v3-overlay.active');
+                        if (modal) {
+                            modal.classList.remove('active');
+                            return true;
+                        }
+
+                        return false;
+                    })();
+                    """.trimIndent()
+                ) { result ->
+                    if (result == "true") return@evaluateJavascript
+
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        // Preserve normal Activity exit only when no overlay or page
+                        // history can consume the Back action.
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                        isEnabled = true
+                    }
+                }
+            }
+        })
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             ServiceWorkerController.getInstance().serviceWorkerWebSettings.cacheMode =
                 WebSettings.LOAD_NO_CACHE
         }
 
-        webView.loadUrl(HOME_URL)
-        requestNotificationPermissionIfNeeded()
+        // Instrumentation tests use a local WebView document so legacy Android WebView
+        // providers are not held idle by live network requests or startup retries.
+        if (!isQaTestMode) {
+            webView.loadUrl(HOME_URL)
+            requestNotificationPermissionIfNeeded()
+        }
+    }
+
+    private var nativeBridgeAvailable = false
+
+    private fun migrateLegacyToken() {
+        val legacyPreferences = getSharedPreferences(LEGACY_PREFERENCES, MODE_PRIVATE)
+        val legacyToken = legacyPreferences.getString(LEGACY_TOKEN_KEY, null) ?: return
+
+        if (legacyToken.isBlank()) {
+            legacyPreferences.edit().remove(LEGACY_TOKEN_KEY).apply()
+            return
+        }
+
+        // Do not destroy the only usable session copy if Keystore encryption fails.
+        // A later app launch can retry the migration safely.
+        try {
+            SecureTokenStore.save(applicationContext, legacyToken)
+        } catch (error: Exception) {
+            android.util.Log.e("FreshCartBridge", "Unable to migrate previous session token", error)
+            return
+        }
+
+        // Once ciphertext is persisted, remove the plaintext even if scheduling
+        // background notifications fails; notification setup must not affect auth.
+        legacyPreferences.edit().remove(LEGACY_TOKEN_KEY).apply()
+        try {
+            OrderNotificationWorker.schedule(this)
+        } catch (error: Exception) {
+            android.util.Log.e("FreshCartBridge", "Unable to schedule order notifications", error)
+        }
+    }
+
+    // The runtime feature check below protects older Android System WebView providers.
+    @SuppressLint("WebViewApiAvailability")
+    private fun installSecureBridge() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            statusTitle.text = "Update Android System WebView"
+            statusMessage.text = "This device's WebView does not support the secure FreshCart connection."
+            progress.visibility = View.GONE
+            retryButton.visibility = View.GONE
+            statusPanel.visibility = View.VISIBLE
+            return
+        }
+
+        try {
+            WebViewCompat.addWebMessageListener(
+                webView,
+                "FreshCartNative",
+                TRUSTED_ORIGIN_RULES
+            ) { _, message, sourceOrigin, isMainFrame, _ ->
+                if (!isMainFrame || !isTrustedUrl(sourceOrigin)) return@addWebMessageListener
+                val payload = runCatching { JSONObject(message.data) }.getOrNull()
+                    ?: return@addWebMessageListener
+
+                when (payload.optString("type")) {
+                    "startupCheck" -> handleStartupCheck(
+                        payload.optString("result"),
+                        payload.optLong("probeId", -1L)
+                    )
+                    "syncAuthToken" -> persistAuthToken(payload.optString("token"))
+                    "openOrders" -> {
+                        val token = payload.optString("token")
+                        if (persistAuthToken(token)) {
+                            runOnUiThread {
+                                if (!isFinishing) {
+                                    startActivity(Intent(this, PremiumOrdersActivity::class.java))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            nativeBridgeAvailable = true
+        } catch (error: Exception) {
+            nativeBridgeAvailable = false
+            android.util.Log.e("FreshCartBridge", "Secure WebView bridge unavailable", error)
+        }
+    }
+
+    private fun isTrustedUrl(uri: Uri): Boolean {
+        val host = uri.host?.lowercase(java.util.Locale.ROOT) ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            host in TRUSTED_HOSTS &&
+            (uri.port == -1 || uri.port == 443)
+    }
+
+    private fun persistAuthToken(token: String): Boolean {
+        if (token.isBlank() || token.length > MAX_AUTH_TOKEN_LENGTH) return false
+        return try {
+            SecureTokenStore.save(applicationContext, token)
+            OrderNotificationWorker.schedule(this)
+            true
+        } catch (error: Exception) {
+            android.util.Log.e("FreshCartBridge", "Unable to protect session token", error)
+            false
+        }
+    }
+
+    private fun handleStartupCheck(result: String, probeId: Long) {
+        if (probeId != startupProbeId || isFinishing) return
+        if (result == "READY") {
+            mainFrameFailed = false
+            startupHandler.removeCallbacks(startupRetry)
+            hideStatusPanel()
+        } else {
+            mainFrameFailed = true
+            showServerWait()
+            scheduleStartupRetry()
+        }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
@@ -341,16 +493,13 @@ class MainActivity : AppCompatActivity() {
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
 
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (this::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
-        }
-    }
-
     companion object {
+        const val EXTRA_QA_TEST_MODE = "com.cetechnologies.freshcart.EXTRA_QA_TEST_MODE"
         private const val HOME_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev"
+        private const val MAX_AUTH_TOKEN_LENGTH = 8192
+        private const val LEGACY_PREFERENCES = "freshcart_notifications"
+        private const val LEGACY_TOKEN_KEY = "auth_token"
+        private val TRUSTED_HOSTS = setOf("freshcart-gateway.vidhukrishna3615.workers.dev")
+        private val TRUSTED_ORIGIN_RULES = setOf("https://freshcart-gateway.vidhukrishna3615.workers.dev")
     }
 }

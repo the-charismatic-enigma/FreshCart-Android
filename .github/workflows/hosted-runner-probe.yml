@@ -1,0 +1,26 @@
+name: Hosted Runner Allocation Probe
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - automation/freshcart-handover-pipeline-v1
+    paths:
+      - .github/workflows/hosted-runner-probe.yml
+
+permissions: {}
+
+jobs:
+  hosted-runner-probe:
+    name: Verify GitHub-hosted Ubuntu runner allocation
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Confirm runner assignment without external actions
+        shell: bash
+        run: |
+          set -eu
+          echo "HOSTED_RUNNER_ASSIGNED"
+          echo "Runner OS: ${RUNNER_OS:-unknown}"
+          echo "Runner architecture: ${RUNNER_ARCH:-unknown}"
+          echo "Runner image: ${ImageOS:-unknown}"

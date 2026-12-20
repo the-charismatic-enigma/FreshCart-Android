@@ -2,6 +2,9 @@ name: Android Compatibility Smoke Tests
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - automation/freshcart-api29-hosted
 
 permissions:
   contents: read

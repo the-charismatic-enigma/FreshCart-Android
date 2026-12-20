@@ -26,7 +26,7 @@ import java.util.concurrent.TimeUnit
 class OrderNotificationWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
         val prefs = applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val token = prefs.getString(KEY_TOKEN, null) ?: return Result.success()
+        val token = SecureTokenStore.read(applicationContext) ?: return Result.success()
         return try {
             val connection = (URL(ORDERS_URL).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
@@ -39,7 +39,11 @@ class OrderNotificationWorker(context: Context, params: WorkerParameters) : Work
             val code = connection.responseCode
             if (code !in 200..299) {
                 connection.disconnect()
-                return if (code == 401 || code == 403) Result.success() else Result.retry()
+                if (code == 401 || code == 403) {
+                    SecureTokenStore.clear(applicationContext)
+                    return Result.success()
+                }
+                return Result.retry()
             }
             val raw = connection.inputStream.bufferedReader().use { it.readText() }
             connection.disconnect()
@@ -108,7 +112,6 @@ class OrderNotificationWorker(context: Context, params: WorkerParameters) : Work
 
     companion object {
         private const val PREFS = "freshcart_notifications"
-        private const val KEY_TOKEN = "auth_token"
         private const val KEY_STATUSES = "last_order_statuses"
         private const val KEY_INITIALIZED = "status_snapshot_initialized"
         private const val ORDERS_URL = "https://freshcart-gateway.vidhukrishna3615.workers.dev/api/orders"

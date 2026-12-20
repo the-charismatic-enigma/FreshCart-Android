@@ -18,14 +18,13 @@ import java.util.*
 import java.util.concurrent.Executors
 
 class PremiumOrdersActivity:AppCompatActivity(){
- companion object{const val EXTRA_TOKEN="freshcart_native_order_token"}
  private val io=Executors.newSingleThreadExecutor()
  private lateinit var body:LinearLayout
  private lateinit var refresh:MaterialButton
  private var token=""
  private var orders=JSONArray()
  private val forest=Color.rgb(17,57,42);private val leaf=Color.rgb(43,91,66);private val cream=Color.rgb(247,248,242);private val muted=Color.rgb(112,124,113);private val gold=Color.rgb(190,151,83)
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);token=intent.getStringExtra(EXTRA_TOKEN).orEmpty();if(token.isBlank()){finish();return};window.statusBarColor=forest;window.navigationBarColor=forest;build();load()}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);token=SecureTokenStore.read(applicationContext).orEmpty();if(token.isBlank()){finish();return};window.statusBarColor=forest;window.navigationBarColor=forest;build();load()}
  private fun build(){
   val root=col(cream).apply{clipChildren=true;clipToPadding=true};val header=col(forest).apply{setPadding(dp(20),dp(22),dp(20),dp(22));clipChildren=true;clipToPadding=true}
   val row=LinearLayout(this).apply{gravity=Gravity.CENTER_VERTICAL;clipChildren=true;clipToPadding=true}
@@ -41,7 +40,7 @@ class PremiumOrdersActivity:AppCompatActivity(){
   io.execute{try{
    val c=(URL("https://freshcart-gateway.vidhukrishna3615.workers.dev/api/orders").openConnection() as HttpURLConnection).apply{requestMethod="GET";connectTimeout=15000;readTimeout=20000;setRequestProperty("Authorization","Bearer "+token);setRequestProperty("Accept","application/json");setRequestProperty("Cache-Control","no-cache")}
    val code=c.responseCode;val raw=(if(code in 200..299)c.inputStream else c.errorStream).bufferedReader().use{it.readText()};c.disconnect()
-   if(code !in 200..299)throw IllegalStateException(if(code==401||code==403)"Your sign-in session expired. Sign in again on FreshCart." else "Unable to load orders. Please retry.")
+   if(code !in 200..299){if(code==401||code==403)SecureTokenStore.clear(applicationContext);throw IllegalStateException(if(code==401||code==403)"Your sign-in session expired. Sign in again on FreshCart." else "Unable to load orders. Please retry.")}
    val parsed=JSONObject(raw);if(!parsed.optBoolean("success"))throw IllegalStateException("Unexpected order service response.")
    val list=parsed.optJSONArray("orders")?:JSONArray();runOnUiThread{orders=list;render()}
   }catch(e:Exception){runOnUiThread{refresh.isEnabled=true;refresh.text="↻  Retry";body.removeAllViews();body.addView(card{addView(label("We couldn't load your orders",19f,forest,true));addView(label(e.message?:"Check your connection and retry.",12f,muted).apply{setPadding(0,dp(8),0,dp(12))});addView(button("Try again"){load()})})}}}
@@ -97,7 +96,8 @@ class PremiumOrdersActivity:AppCompatActivity(){
  private fun button(caption:String,action:()->Unit)=MaterialButton(this).apply{text=caption;textSize=10f;isAllCaps=false;setTextColor(Color.WHITE);backgroundTintList=android.content.res.ColorStateList.valueOf(leaf);cornerRadius=dp(22);setOnClickListener{action()}}
  private fun card(build:LinearLayout.()->Unit):MaterialCardView{val inside=col(Color.WHITE).apply{setPadding(dp(15),dp(15),dp(15),dp(15));clipChildren=true;clipToPadding=true;build()};return MaterialCardView(this).apply{radius=dp(16).toFloat();cardElevation=dp(2).toFloat();setCardBackgroundColor(Color.WHITE);strokeWidth=dp(1);strokeColor=0xFFE5EAE2.toInt();addView(inside,android.widget.FrameLayout.LayoutParams(-1,-2));layoutParams=LinearLayout.LayoutParams(-1,-2).apply{bottomMargin=dp(11)}}}
  private fun col(color:Int)=LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setBackgroundColor(color)}
- private fun label(v:String,size:Float,color:Int,bold:Boolean=false)=TextView(this).apply{text=v;textSize=size;setTextColor(color);typeface=Typeface.create("sans-serif",if(bold)Typeface.BOLD else Typeface.NORMAL);maxWidth=(resources.displayMetrics.widthPixels-dp(84)).coerceAtLeast(dp(140));setHorizontallyScrolling(false);isSingleLine=false;breakStrategy=android.text.Layout.BREAK_STRATEGY_HIGH_QUALITY;hyphenationFrequency=android.text.Layout.HYPHENATION_FREQUENCY_NORMAL;includeFontPadding=false}
+ @android.annotation.SuppressLint("InlinedApi")
+ private fun label(v:String,size:Float,color:Int,bold:Boolean=false)=TextView(this).apply{text=v;textSize=size;setTextColor(color);typeface=Typeface.create("sans-serif",if(bold)Typeface.BOLD else Typeface.NORMAL);maxWidth=(resources.displayMetrics.widthPixels-dp(84)).coerceAtLeast(dp(140));setHorizontallyScrolling(false);isSingleLine=false;breakStrategy=android.graphics.text.LineBreaker.BREAK_STRATEGY_HIGH_QUALITY;hyphenationFrequency=android.text.Layout.HYPHENATION_FREQUENCY_NORMAL;includeFontPadding=false}
  private fun divider()=View(this).apply{setBackgroundColor(0xFFE8ECE6.toInt());layoutParams=LinearLayout.LayoutParams(-1,dp(1)).apply{topMargin=dp(8);bottomMargin=dp(8)}}
  private fun shape(color:Int,radius:Int)=GradientDrawable().apply{setColor(color);cornerRadius=dp(radius).toFloat()}
  private fun money(v:Double)=NumberFormat.getCurrencyInstance(Locale("en","IN")).apply{maximumFractionDigits=2}.format(v)

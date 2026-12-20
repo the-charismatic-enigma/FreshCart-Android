@@ -135,6 +135,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
+                    if (nativeBridgeUnavailable) return
                     mainFrameFailed = false
                     showLoading()
                 }
@@ -142,10 +143,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     if (isQaTestMode) return
-                    if (!nativeBridgeAvailable) {
-                        hideStatusPanel()
-                        return
-                    }
+                    if (nativeBridgeUnavailable || !nativeBridgeAvailable) return
                     startupProbeId += 1
                     val probeId = startupProbeId
                     view?.evaluateJavascript(
@@ -342,6 +340,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var nativeBridgeAvailable = false
+    private var nativeBridgeUnavailable = false
 
     private fun migrateLegacyToken() {
         val legacyPreferences = getSharedPreferences(LEGACY_PREFERENCES, MODE_PRIVATE)
@@ -375,11 +374,7 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("WebViewApiAvailability")
     private fun installSecureBridge() {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            statusTitle.text = "Update Android System WebView"
-            statusMessage.text = "This device's WebView does not support the secure FreshCart connection."
-            progress.visibility = View.GONE
-            retryButton.visibility = View.GONE
-            statusPanel.visibility = View.VISIBLE
+            showBridgeUnavailable()
             return
         }
 
@@ -415,7 +410,18 @@ class MainActivity : AppCompatActivity() {
         } catch (error: Exception) {
             nativeBridgeAvailable = false
             android.util.Log.e("FreshCartBridge", "Secure WebView bridge unavailable", error)
+            showBridgeUnavailable()
         }
+    }
+
+    private fun showBridgeUnavailable() {
+        nativeBridgeAvailable = false
+        nativeBridgeUnavailable = true
+        statusTitle.text = "Update Android System WebView"
+        statusMessage.text = "This device's WebView does not support the secure FreshCart connection."
+        progress.visibility = View.GONE
+        retryButton.visibility = View.GONE
+        statusPanel.visibility = View.VISIBLE
     }
 
     private fun isTrustedUrl(uri: Uri): Boolean {

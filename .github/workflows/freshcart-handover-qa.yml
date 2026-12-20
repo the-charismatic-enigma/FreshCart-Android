@@ -197,7 +197,7 @@ jobs:
         shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           # Capture native output through cmd.exe to preserve the real Gradle failure details.
-          & cmd.exe /d /c ".\gradlew.bat lintQa testQaUnitTest assembleQa --no-daemon --stacktrace > gradle-build.log 2>&1"
+          & cmd.exe /d /c ".\gradlew.bat lintQa testQaUnitTest assembleQa assembleQaAndroidTest --no-daemon --stacktrace > gradle-build.log 2>&1"
           $GradleExitCode = $LASTEXITCODE
           if (Test-Path gradle-build.log) { Get-Content gradle-build.log | ForEach-Object { Write-Host $_ } }
           if ($GradleExitCode -ne 0) { exit $GradleExitCode }

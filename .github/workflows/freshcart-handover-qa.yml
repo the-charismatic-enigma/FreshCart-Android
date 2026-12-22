@@ -2,6 +2,12 @@ name: FreshCart Handover QA
 
 on:
   workflow_dispatch:
+    inputs:
+      launch_on_device:
+        description: "Install and leave the QA app open on the connected handset after tests"
+        required: false
+        type: boolean
+        default: false
   push:
     branches: [automation/freshcart-handover-pipeline-v1]
 
@@ -251,7 +257,7 @@ jobs:
 
       - name: Install and launch QA app on the connected handset
         id: device_deploy
-        if: steps.device_tests.outcome == 'success'
+        if: steps.device_tests.outcome == 'success' && github.event_name == 'workflow_dispatch' && inputs.launch_on_device == true
         shell: 'powershell -ExecutionPolicy Bypass -command ". ''{0}''"'
         run: |
           $ErrorActionPreference = "Stop"
@@ -363,6 +369,7 @@ jobs:
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           DEVICE_TEST_OUTCOME: ${{ steps.device_tests.outcome }}
           DEVICE_DEPLOY_OUTCOME: ${{ steps.device_deploy.outcome }}
+          DEVICE_DEPLOY_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.launch_on_device == true }}
         run: |
           if ($env:AUDIT_OUTCOME -ne "success") {
             Write-Error "Static security audit did not complete successfully."
@@ -380,8 +387,8 @@ jobs:
             Write-Error "Connected Android instrumentation tests did not pass on the attached handset."
             exit 1
           }
-          if ($env:DEVICE_DEPLOY_OUTCOME -ne "success") {
-            Write-Error "QA APK was not successfully installed and launched on the attached handset."
+          if ($env:DEVICE_DEPLOY_REQUIRED -eq "true" -and $env:DEVICE_DEPLOY_OUTCOME -ne "success") {
+            Write-Error "The optional handset launch was requested but did not complete successfully."
             exit 1
           }
           if ($env:AUDIT_BLOCKERS -eq "true") {

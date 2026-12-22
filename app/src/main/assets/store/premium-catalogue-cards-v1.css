@@ -1,0 +1,17 @@
+#product-grid .product-card{display:flex;flex-direction:column;min-height:100%;border:1px solid rgba(24,67,46,.09);border-radius:20px;background:#fffefa;box-shadow:0 7px 22px rgba(22,47,30,.055);transition:transform .28s ease,box-shadow .28s ease}
+#product-grid .product-card:hover{transform:translateY(-6px);box-shadow:0 18px 38px rgba(22,47,30,.12)}
+#product-grid .product-image{height:235px;overflow:hidden;background:#edf0e7}
+#product-grid .product-image img{transition:transform .65s ease}
+#product-grid .product-card:hover .product-image img{transform:scale(1.065)}
+#product-grid .product-info{display:flex;flex:1;flex-direction:column;padding:19px}
+#product-grid .product-info h3{min-height:2.7em;color:#173e2c;font-size:15px;line-height:1.35}
+#product-grid .product-info p{margin-top:7px;color:#7b867b;font-size:11px}
+#product-grid .product-bottom{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-items:center;column-gap:12px;row-gap:8px;margin-top:auto;padding-top:17px}
+#product-grid .product-price{grid-column:1;grid-row:1;color:#174b35;font-size:19px;font-weight:800}
+#product-grid .fc-stock-badge{grid-column:1;grid-row:2;justify-self:start;width:max-content;margin-top:0!important;padding:5px 9px;border-radius:999px;background:#edf5ed;font-size:10px!important;font-weight:700!important}
+#product-grid .add-button{grid-column:2;grid-row:1/span 2;align-self:center;min-height:42px;padding:11px 17px;border:1px solid #174b35;border-radius:999px;background:#174b35;color:#fff;font-size:11px;font-weight:700;transition:transform .2s ease,background .2s ease}
+#product-grid .add-button:hover:not(:disabled){transform:translateY(-2px);background:#285b40}
+#product-grid .add-button:disabled{background:#dfe3dc;color:#737b70;box-shadow:none}
+@media(max-width:700px){#product-grid .product-image{height:165px}#product-grid .product-info{padding:13px}#product-grid .product-info h3{font-size:12px}#product-grid .product-bottom{column-gap:6px;padding-top:13px}#product-grid .product-price{font-size:15px}#product-grid .add-button{min-height:36px;padding:9px 11px;font-size:10px}}
+@media(max-width:380px){#product-grid .product-image{height:145px}#product-grid .product-info{padding:10px}#product-grid .add-button{padding:8px 9px}}
+@media(prefers-reduced-motion:reduce){#product-grid .product-card,#product-grid .product-image img,#product-grid .add-button{transition:none!important}}

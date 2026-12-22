@@ -1,0 +1,324 @@
+/* FreshCart — full app experience v2 */
+body.fc-app-experience-v2 {
+  --fc-app-ink: #102d22;
+  --fc-app-muted: #708075;
+  --fc-app-line: #e4eae1;
+  --fc-app-canvas: #f4f7f1;
+  --fc-app-card: #fffefa;
+  min-height: 100vh;
+  padding-bottom: calc(104px + env(safe-area-inset-bottom));
+  background: var(--fc-app-canvas);
+  color: var(--fc-app-ink);
+  overscroll-behavior-y: contain;
+}
+body.fc-app-experience-v2 .announcement,
+body.fc-app-experience-v2 .footer,
+body.fc-app-experience-v2 .benefits,
+body.fc-app-experience-v2 .story-section,
+body.fc-app-experience-v2 .nav-links { display: none !important; }
+body.fc-app-experience-v2 .navbar {
+  position: sticky;
+  top: 0;
+  z-index: 18000;
+  height: 66px;
+  padding: 0 clamp(16px, 3vw, 32px);
+  background: #fffefaee;
+  border: 0;
+  border-bottom: 1px solid var(--fc-app-line);
+  box-shadow: 0 5px 22px #102d2209;
+  backdrop-filter: blur(18px);
+}
+body.fc-app-experience-v2 .logo { color: var(--fc-app-ink); font-size: 22px; letter-spacing: -1px; }
+body.fc-app-experience-v2 .logo-icon { width: 34px; height: 34px; border-radius: 12px; background: #123b2b; }
+body.fc-app-experience-v2 .logo-green { color: #78936b; }
+body.fc-app-experience-v2 .nav-actions { gap: 9px; }
+body.fc-app-experience-v2 .search-button,
+body.fc-app-experience-v2 .cart-button {
+  min-height: 42px;
+  border: 1px solid var(--fc-app-line);
+  border-radius: 13px;
+  background: #f7f9f4;
+  color: var(--fc-app-ink);
+}
+body.fc-app-experience-v2 .search-button { width: 42px; }
+body.fc-app-experience-v2 .cart-button { padding: 0 15px; font-weight: 800; }
+body.fc-app-experience-v2 .cart-button #cart-count {
+  display: inline-grid;
+  min-width: 21px;
+  height: 21px;
+  place-items: center;
+  margin-left: 5px;
+  border-radius: 20px;
+  background: #e7ad57;
+  color: #102d22;
+}
+body.fc-app-experience-v2 main { width: min(1180px, 100%); margin: 0 auto; padding: 0 22px 24px; }
+body.fc-app-experience-v2 main > #home,
+body.fc-app-experience-v2 main > #categories,
+body.fc-app-experience-v2 main > #products,
+body.fc-app-experience-v2 main > #fc-customer-orders-v8 { display: none !important; }
+body.fc-app-experience-v2[data-fc-app-screen="home"] main > #home,
+body.fc-app-experience-v2[data-fc-app-screen="home"] main > #categories,
+body.fc-app-experience-v2[data-fc-app-screen="shop"] main > #products,
+body.fc-app-experience-v2[data-fc-app-screen="orders"] main > #fc-customer-orders-v8 {
+  display: block !important;
+}
+body.fc-app-experience-v2[data-fc-app-screen="home"] main > #home { display: grid !important; }
+body.fc-app-experience-v2 .hero {
+  display: grid;
+  grid-template-columns: 1.05fr .95fr;
+  align-items: center;
+  min-height: 300px;
+  max-width: none;
+  margin: 22px 0 0;
+  border: 1px solid #1b503b;
+  border-radius: 26px;
+  overflow: hidden;
+  background: linear-gradient(120deg, #0b2b1f 0%, #174b37 100%);
+  box-shadow: 0 18px 45px #0b2b1f18;
+}
+body.fc-app-experience-v2 .hero-content { padding: clamp(26px, 5vw, 56px); }
+body.fc-app-experience-v2 .hero h1 { font-size: clamp(34px, 5vw, 58px); line-height: 1.02; }
+body.fc-app-experience-v2 .hero-content > p { max-width: 420px; font-size: 14px; line-height: 1.7; }
+body.fc-app-experience-v2 .hero-image { height: 100%; min-height: 300px; max-width: none; }
+body.fc-app-experience-v2 .hero-image img { width: 100%; height: 100%; min-height: 300px; object-fit: cover; }
+body.fc-app-experience-v2 .hero .primary-button { min-height: 44px; padding: 12px 17px; border-radius: 13px; }
+body.fc-app-experience-v2 .section { max-width: none; margin: 28px 0 0; padding: 0; }
+body.fc-app-experience-v2 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 14px; margin-bottom: 17px; }
+body.fc-app-experience-v2 .section-heading h2 { margin: 3px 0 0; font: 700 clamp(24px, 3vw, 34px)/1.12 "DM Sans", sans-serif; letter-spacing: -1px; }
+body.fc-app-experience-v2 .section-heading h2 span { color: #78936b; }
+body.fc-app-experience-v2 .category-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+body.fc-app-experience-v2 .category-card { min-height: 190px; border-radius: 19px; overflow: hidden; box-shadow: 0 8px 24px #102d220d; }
+body.fc-app-experience-v2 .category-card img { width: 100%; height: 100%; object-fit: cover; }
+body.fc-app-experience-v2 .category-card > div { padding: 15px; }
+body.fc-app-experience-v2 .products-section { scroll-margin-top: 82px; }
+body.fc-app-experience-v2 .product-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+body.fc-app-experience-v2 .product-card { min-width: 0; border: 1px solid var(--fc-app-line); border-radius: 19px; background: var(--fc-app-card); box-shadow: 0 8px 22px #102d2209; overflow: hidden; }
+body.fc-app-experience-v2 .product-image { aspect-ratio: 1 / 1; height: auto; background: #e5ede1; }
+body.fc-app-experience-v2 .product-info { padding: 13px; }
+body.fc-app-experience-v2 .product-info h3 { color: var(--fc-app-ink); font-size: 14px; line-height: 1.35; }
+body.fc-app-experience-v2 .product-price { color: #174b37; font-size: 16px; font-weight: 850; }
+body.fc-app-experience-v2 .add-button { min-height: 38px; border-radius: 11px; background: #123b2b; color: #fffefa; }
+body.fc-app-experience-v2 .fc-toolbar { margin: 14px 0 18px; border: 1px solid var(--fc-app-line); border-radius: 18px; background: #fffefa; box-shadow: 0 8px 22px #102d2207; }
+body.fc-app-experience-v2 .fc-search,
+body.fc-app-experience-v2 .fc-sort,
+body.fc-app-experience-v2 .fc-filter-field input,
+body.fc-app-experience-v2 .fc-filter-field select { border-radius: 12px; border-color: #dfe7dc; background: #f9fbf7; }
+body.fc-app-experience-v2 .fc-categories { gap: 8px; }
+body.fc-app-experience-v2 .fc-category { border-radius: 999px; }
+body.fc-app-experience-v2 .fc-app-bottom-nav-v2 {
+  position: fixed !important;
+  z-index: 26000 !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: max(12px, env(safe-area-inset-bottom)) !important;
+  transform: translateX(-50%) !important;
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  width: min(620px, calc(100% - 24px));
+  padding: 7px;
+  border: 1px solid #ffffff22;
+  border-radius: 22px;
+  background: #0b2b1f;
+  box-shadow: 0 14px 38px #0b2b1f40;
+}
+body.fc-app-experience-v2 .fc-app-bottom-nav-v2 .fc-app-nav-item {
+  display: grid;
+  min-width: 0;
+  min-height: 54px;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: #c6d4c8;
+  font: 700 10px/1 "DM Sans", sans-serif;
+}
+body.fc-app-experience-v2 .fc-app-bottom-nav-v2 .fc-app-nav-item svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+body.fc-app-experience-v2 .fc-app-bottom-nav-v2 .fc-app-nav-item[aria-current="page"] {
+  background: #ffffff19;
+  color: #fffefa;
+}
+body.fc-app-experience-v2 .fc-app-bottom-nav-v2 .fc-app-nav-item[aria-current="page"] svg { color: #e7ad57; }
+body.fc-app-experience-v2 .fc-app-install-button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid #dce6d8;
+  border-radius: 12px;
+  background: #eef4e9;
+  color: #123b2b;
+  font: 800 11px "DM Sans", sans-serif;
+}
+body.fc-app-experience-v2 .fc-app-account {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 24000 !important;
+  width: 100%;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: auto;
+  margin: 0 !important;
+  padding: calc(26px + env(safe-area-inset-top)) 22px calc(112px + env(safe-area-inset-bottom)) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--fc-app-canvas) !important;
+}
+body.fc-app-experience-v2 .fc-app-account__head,
+body.fc-app-experience-v2 .fc-app-account__actions { max-width: 760px; margin-inline: auto; }
+body.fc-app-experience-v2 .fc-app-account__actions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+body.fc-app-experience-v2 .fc-app-action { min-height: 90px; border: 1px solid var(--fc-app-line); border-radius: 17px; background: #fffefa; }
+body.fc-app-experience-v2 .fc-customer-orders-v8 { padding: 20px 0 30px; }
+body.fc-app-experience-v2 .fc-orders-history,
+body.fc-app-experience-v2 .fc-orders-summary > * { border-radius: 18px; }
+body.fc-app-experience-v2 .cart-overlay { z-index: 30000 !important; }
+body.fc-app-experience-v2 .cart-panel { border-radius: 24px 0 0 24px; }
+body.fc-app-experience-v2.fc-cart-open .fc-app-bottom-nav-v2 { display: none !important; }
+body.fc-app-experience-v2 :focus-visible { outline: 3px solid #e7ad57; outline-offset: 3px; }
+@media (max-width: 760px) {
+  body.fc-app-experience-v2 { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  body.fc-app-experience-v2 .navbar { height: 60px; padding: 0 13px; }
+  body.fc-app-experience-v2 .logo { font-size: 19px; gap: 7px; }
+  body.fc-app-experience-v2 .logo-icon { width: 30px; height: 30px; }
+  body.fc-app-experience-v2 .search-button { width: 38px; min-width: 38px; min-height: 38px; }
+  body.fc-app-experience-v2 .cart-button { min-height: 38px; padding: 0 10px; font-size: 11px; }
+  body.fc-app-experience-v2 main { padding: 0 14px 20px; }
+  body.fc-app-experience-v2 .hero { grid-template-columns: 1fr .68fr; min-height: 220px; margin-top: 13px; border-radius: 20px; }
+  body.fc-app-experience-v2 .hero-content { padding: 20px 16px; }
+  body.fc-app-experience-v2 .hero h1 { font-size: clamp(27px, 8vw, 38px); }
+  body.fc-app-experience-v2 .hero-content > p { font-size: 11px; line-height: 1.5; }
+  body.fc-app-experience-v2 .hero-image,
+  body.fc-app-experience-v2 .hero-image img { min-height: 220px; }
+  body.fc-app-experience-v2 .hero-actions { gap: 8px; }
+  body.fc-app-experience-v2 .hero-actions .text-button { display: none; }
+  body.fc-app-experience-v2 .hero-note { font-size: 9px; }
+  body.fc-app-experience-v2 .section { margin-top: 22px; }
+  body.fc-app-experience-v2 .section-heading h2 { font-size: 23px; }
+  body.fc-app-experience-v2 .category-grid { grid-template-columns: repeat(3, minmax(150px, 1fr)); overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; }
+  body.fc-app-experience-v2 .category-card { min-height: 145px; scroll-snap-align: start; }
+  body.fc-app-experience-v2 .product-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  body.fc-app-experience-v2 .product-card { border-radius: 15px; }
+  body.fc-app-experience-v2 .product-info { padding: 9px; }
+  body.fc-app-experience-v2 .product-info h3 { font-size: 12px; }
+  body.fc-app-experience-v2 .product-price { font-size: 14px; }
+  body.fc-app-experience-v2 .add-button { min-height: 34px; padding: 7px 9px; font-size: 11px; }
+  body.fc-app-experience-v2 .fc-toolbar { padding: 10px; }
+  body.fc-app-experience-v2 .fc-app-account { padding: calc(20px + env(safe-area-inset-top)) 15px calc(108px + env(safe-area-inset-bottom)) !important; }
+  body.fc-app-experience-v2 .fc-app-account__actions { grid-template-columns: 1fr; gap: 10px; }
+  body.fc-app-experience-v2 .fc-app-action { min-height: 72px; }
+  body.fc-app-experience-v2 .fc-orders-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+  body.fc-app-experience-v2 .fc-orders-stat { padding: 12px 9px; }
+  body.fc-app-experience-v2 .fc-orders-stat span { font-size: 9px; }
+  body.fc-app-experience-v2 .fc-orders-stat strong { font-size: 20px; }
+}
+@media (max-width: 390px) {
+  body.fc-app-experience-v2 .hero { grid-template-columns: 1fr; }
+  body.fc-app-experience-v2 .hero-image { display: none; }
+  body.fc-app-experience-v2 .hero-content { padding: 24px 19px; }
+  body.fc-app-experience-v2 .hero h1 { font-size: 34px; }
+  body.fc-app-experience-v2 .fc-app-bottom-nav-v2 { width: calc(100% - 16px); bottom: max(7px, env(safe-area-inset-bottom)) !important; }
+  body.fc-app-experience-v2 .fc-app-bottom-nav-v2 .fc-app-nav-item { min-height: 50px; font-size: 9px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.fc-app-experience-v2 *, body.fc-app-experience-v2 *::before, body.fc-app-experience-v2 *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+/* Native-feeling checkout inside the installed app */
+body.fc-app-flow-page { min-height: 100vh; padding-bottom: env(safe-area-inset-bottom); background: #f4f7f1; }
+body.fc-app-flow-page .checkout-header { position: sticky; top: 0; z-index: 5; height: 62px; padding: 0 18px; background: #fffefaee; backdrop-filter: blur(16px); }
+body.fc-app-flow-page .checkout-container { width: min(980px, calc(100% - 28px)); margin: 22px auto 48px; gap: 20px; }
+body.fc-app-flow-page .checkout-section,
+body.fc-app-flow-page .order-card { border: 1px solid #e4eae1; border-radius: 19px; box-shadow: 0 8px 24px #102d2208; }
+body.fc-app-flow-page .form-grid input,
+body.fc-app-flow-page .form-grid textarea,
+body.fc-app-flow-page .fc-saved-addresses-v8 select { min-height: 46px; border-radius: 12px; }
+body.fc-app-flow-page .place-order-button { min-height: 50px; border-radius: 14px; background: #123b2b; }
+body.fc-app-flow-page .back-link { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 12px; background: #eef4e9; }
+@media (max-width: 800px) {
+  body.fc-app-flow-page .checkout-container { width: calc(100% - 24px); margin: 14px auto 28px; gap: 14px; }
+  body.fc-app-flow-page .checkout-section,
+  body.fc-app-flow-page .order-card { padding: 18px; border-radius: 17px; }
+}
+
+
+/* Task 25 — restore the mobile hamburger menu inside the app shell.
+   The app-shell's default hidden rule must not override an explicit open state. */
+body.fc-app-experience-v2 .navbar .nav-links.is-open {
+  display: flex !important;
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 18001;
+  width: auto;
+  margin: 0;
+  padding: 12px 14px 16px;
+  border-top: 1px solid var(--fc-app-line);
+  border-bottom: 1px solid var(--fc-app-line);
+  border-radius: 0 0 18px 18px;
+  background: #fffefa;
+  box-shadow: 0 16px 28px #102d2218;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+body.fc-app-experience-v2 .navbar .nav-links.is-open a {
+  display: block;
+  padding: 12px 14px;
+  border-radius: 11px;
+  color: var(--fc-app-ink);
+  font-weight: 750;
+}
+body.fc-app-experience-v2 .navbar .nav-links.is-open a:hover,
+body.fc-app-experience-v2 .navbar .nav-links.is-open a:focus-visible {
+  background: #edf4e9;
+}
+@media (max-width: 700px) {
+  body.fc-app-experience-v2 .navbar .fc-mobile-menu-toggle {
+    display: inline-flex;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    margin-left: 0;
+    padding: 9px;
+    border: 1px solid var(--fc-app-line);
+    border-radius: 12px;
+    background: #f7f9f4;
+    color: var(--fc-app-ink);
+  }
+}
+
+
+/* Task 29 compatibility: restore section navigation as real app screens. */
+body.fc-app-experience-v2[data-fc-app-screen="story"] .story-section {
+  display: block !important;
+}
+
+
+/* Task 29 recovery: make every app screen explicit and recoverable on older WebViews. */
+body.fc-app-experience-v2[data-fc-app-screen="story"] main > #about.story-section {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+body.fc-app-experience-v2:not(.fc-address-manager-open) .fc-app-bottom-nav-v2 {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  pointer-events: auto !important;
+}
+body.fc-app-experience-v2.fc-address-manager-open .fc-app-bottom-nav-v2 {
+  display: none !important;
+}

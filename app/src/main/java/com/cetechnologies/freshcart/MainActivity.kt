@@ -43,7 +43,44 @@ class MainActivity : AppCompatActivity() {
     private var mainFrameFailed = false
     private var isQaTestMode = false
     private var startupProbeId = 0L
+    private var startupProbeResolvedId = -1L
+    private var startupPageFinishedId = -1L
     private val startupHandler = Handler(Looper.getMainLooper())
+
+    private val startupFallback = Runnable {
+        val id = startupProbeId
+        if (isFinishing || isQaTestMode ||
+            !this::webView.isInitialized ||
+            startupPageFinishedId == id) return@Runnable
+
+        webView.evaluateJavascript(
+            """(function(id) {
+                try {
+                    var ready = typeof addToCart === 'function' &&
+                        !!document.querySelector('#product-grid .product-card');
+                    window.FreshCartNative.postMessage(JSON.stringify({
+                        type:'startupCheck',
+                        result: ready ? 'READY' : 'WAIT',
+                        probeId:id
+                    }));
+                } catch (e) {
+                    window.FreshCartNative.postMessage(JSON.stringify({
+                        type:'startupCheck', result:'WAIT', probeId:id
+                    }));
+                }
+            })(${'$'}id);""",
+            null
+        )
+    }
+
+    private val startupDeadline = Runnable {
+        if (!isFinishing && !isQaTestMode &&
+            startupProbeResolvedId != startupProbeId) {
+            startupHandler.removeCallbacks(startupRetry)
+            mainFrameFailed = true
+            showConnectionError()
+        }
+    }
     private val startupRetry = Runnable {
         if (!isFinishing && this::webView.isInitialized) {
             mainFrameFailed = false
@@ -137,56 +174,88 @@ class MainActivity : AppCompatActivity() {
                     super.onPageStarted(view, url, favicon)
                     if (nativeBridgeUnavailable) return
                     mainFrameFailed = false
+                    startupProbeId += 1
+                    startupProbeResolvedId = -1L
+                    startupPageFinishedId = -1L
+                    startupHandler.removeCallbacks(startupFallback)
+                    startupHandler.removeCallbacks(startupDeadline)
                     showLoading()
+
+                    if (!isQaTestMode) {
+                        startupHandler.postDelayed(startupFallback, 2000L)
+                        startupHandler.postDelayed(startupDeadline, 45000L)
+                    }
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
                     if (isQaTestMode) return
                     if (nativeBridgeUnavailable || !nativeBridgeAvailable) return
-                    startupProbeId += 1
+                    startupPageFinishedId = startupProbeId
+                    startupHandler.removeCallbacks(startupFallback)
                     val probeId = startupProbeId
                     view?.evaluateJavascript(
-                        """(function(id){
+                        """(function(id) {
                             try {
                                 var body = (document.body && document.body.innerText || '').toLowerCase();
-                                // The gateway returns a branded HTML wait page while Render wakes.
-                                // Treat it as a valid page so the native error overlay does not hide it.
-                                var gatewayWaitPage = /freshcart is opening/.test(body);
-                                if (gatewayWaitPage) {
-                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'READY',probeId:id}));
+
+                                if (/freshcart is opening/.test(body)) {
+                                    window.FreshCartNative.postMessage(JSON.stringify({
+                                        type:'startupCheck', result:'READY', probeId:id
+                                    }));
                                     return;
                                 }
-                                var startupPage = /application is starting up|starting application|application loading|your application is starting/.test(body);
-                                if (startupPage) {
-                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
+
+                                if (/application is starting up|starting application|application loading|your application is starting/.test(body)) {
+                                    window.FreshCartNative.postMessage(JSON.stringify({
+                                        type:'startupCheck', result:'WAIT', probeId:id
+                                    }));
                                     return;
                                 }
+
                                 var finished = false;
-                                var timer = setTimeout(function() {
-                                    if (!finished) {
-                                        finished = true;
-                                        window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
-                                    }
-                                }, 8000);
+                                var attempts = 0;
+                                var timer;
+
                                 function finish(result) {
                                     if (finished) return;
                                     finished = true;
                                     clearTimeout(timer);
-                                    window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:result,probeId:id}));
+                                    window.FreshCartNative.postMessage(JSON.stringify({
+                                        type:'startupCheck', result:result, probeId:id
+                                    }));
                                 }
-                                fetch('/api/health?__ce_startup_probe=' + Date.now(), {cache:'no-store'})
-                                    .then(function(response) {
-                                        if (!response.ok) return null;
-                                        return response.json().catch(function(){ return null; });
-                                    })
-                                    .then(function(data) {
-                                        var ready = !!data && data.success === true && data.service === 'FreshCart API';
-                                        finish(ready ? 'READY' : 'WAIT');
-                                    })
-                                    .catch(function(){ finish('WAIT'); });
+
+                                timer = setTimeout(function() {
+                                    finish('WAIT');
+                                }, 15000);
+
+                                function checkStoreReady() {
+                                    if (finished) return;
+
+                                    var hasCart = typeof addToCart === 'function';
+                                    var hasProducts = !!document.querySelector(
+                                        '#product-grid .product-card'
+                                    );
+
+                                    if (hasCart && hasProducts) {
+                                        finish('READY');
+                                        return;
+                                    }
+
+                                    if (++attempts >= 60) {
+                                        finish('WAIT');
+                                        return;
+                                    }
+
+                                    setTimeout(checkStoreReady, 250);
+                                }
+
+                                checkStoreReady();
                             } catch (e) {
-                                window.FreshCartNative.postMessage(JSON.stringify({type:'startupCheck',result:'WAIT',probeId:id}));
+                                window.FreshCartNative.postMessage(JSON.stringify({
+                                    type:'startupCheck', result:'WAIT', probeId:id
+                                }));
                             }
                         })($probeId);""",
                         null
@@ -390,7 +459,7 @@ class MainActivity : AppCompatActivity() {
 
                 when (payload.optString("type")) {
                     "startupCheck" -> handleStartupCheck(
-                        payload.optString("result"),
+                        payload.optString("result").orEmpty(),
                         payload.optLong("probeId", -1L)
                     )
                     "syncAuthToken" -> persistAuthToken(payload.optString("token"))
@@ -444,10 +513,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun handleStartupCheck(result: String, probeId: Long) {
-        if (probeId != startupProbeId || isFinishing) return
+        if (probeId != startupProbeId ||
+            probeId == startupProbeResolvedId ||
+            isFinishing) return
+
         if (result == "READY") {
+            startupProbeResolvedId = probeId
             mainFrameFailed = false
             startupHandler.removeCallbacks(startupRetry)
+            startupHandler.removeCallbacks(startupFallback)
+            startupHandler.removeCallbacks(startupDeadline)
             hideStatusPanel()
         } else {
             mainFrameFailed = true
@@ -498,6 +573,15 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int =
         (value * resources.displayMetrics.density).toInt()
+
+    override fun onDestroy() {
+        startupHandler.removeCallbacksAndMessages(null)
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        super.onDestroy()
+    }
 
     companion object {
         const val EXTRA_QA_TEST_MODE = "com.cetechnologies.freshcart.EXTRA_QA_TEST_MODE"

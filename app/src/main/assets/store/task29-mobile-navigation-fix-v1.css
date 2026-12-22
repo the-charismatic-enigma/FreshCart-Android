@@ -1,0 +1,23 @@
+/* Task 29: restore the hamburger menu above later mobile-header rules. */
+@media (max-width: 760px) {
+  body.fc-app-shell .navbar .nav-links.is-open {
+    display: flex !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+  }
+
+  body.fc-app-shell .navbar .nav-links.is-open > a {
+    display: block !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+  }
+}
+
+/* Account manager owns a temporary app-navigation state. */
+body.fc-app-shell.fc-address-manager-open .fc-app-bottom-nav {
+  display: none !important;
+}
+body.fc-app-shell:not(.fc-address-manager-open) .fc-app-bottom-nav[aria-hidden="true"] {
+  display: grid;
+}

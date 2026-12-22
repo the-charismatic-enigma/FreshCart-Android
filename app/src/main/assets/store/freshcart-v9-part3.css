@@ -1,0 +1,33 @@
+/* FreshCart V9 Part 3 - Freshness Clock only (customer storefront only) */
+:root {
+  --p3-green: #1f7a3d;
+  --p3-green-deep: #14522a;
+  --p3-leaf: #e8f5ec;
+  --p3-amber: #c98a1a;
+  --p3-amber-soft: #fbf1dc;
+  --p3-red: #b4412f;
+  --p3-red-soft: #fbe9e5;
+  --p3-ink: #1c2a21;
+  --p3-line: #d6e4da;
+}
+
+/* Freshness chip on product cards */
+.fc-p3-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0 2px;
+  padding: 3px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--p3-green-deep);
+  background: var(--p3-leaf);
+  border: 1px solid var(--p3-line);
+  border-radius: 999px;
+}
+.fc-p3-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--p3-green);
+}

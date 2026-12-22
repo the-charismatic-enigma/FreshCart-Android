@@ -1,0 +1,66 @@
+/* Phase 1 signature — permanent CE Technologies credit in the customer footer. */
+.footer-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 14px;
+    border: 1px solid rgba(214, 230, 210, 0.38);
+    border-radius: 999px;
+    color: #e2eee0;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.footer-brand-mark__symbol {
+    display: inline-grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: rgba(214, 230, 210, 0.14);
+    color: #d6e6d2;
+    font-size: 13px;
+    letter-spacing: 0;
+}
+
+.footer-copyright {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    line-height: 1.5;
+}
+
+.footer-copyright span:first-child {
+    color: #e0e9e0;
+    font-weight: 700;
+}
+
+.footer-copyright span:last-child {
+    color: #b8c8ba;
+}
+
+@media (max-width: 700px) {
+    .footer-top {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .footer-top p {
+        margin: 0;
+    }
+
+    .footer-brand-mark {
+        max-width: 100%;
+        white-space: normal;
+    }
+
+    .footer-bottom {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 14px;
+    }
+}

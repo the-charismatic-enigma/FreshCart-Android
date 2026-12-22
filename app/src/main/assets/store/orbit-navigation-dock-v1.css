@@ -1,0 +1,8 @@
+/* ORBIT owns the full-screen experience: keep the app dock out of its way. */
+body.fc-app-experience-v2.fc-orbit-lock .fc-app-bottom-nav-v2,
+body.fc-app-experience-v2:has(.ob-overlay.is-open) .fc-app-bottom-nav-v2 {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

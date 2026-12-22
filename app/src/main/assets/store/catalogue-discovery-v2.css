@@ -1,0 +1,181 @@
+/* Task 20 — Compact search with expandable catalogue filters */
+#freshcart-toolbar.fc-toolbar {
+  display:grid !important;
+  gap:14px !important;
+  margin:0 0 28px !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+#freshcart-toolbar [hidden] { display:none !important; }
+#freshcart-toolbar .fc-toolbar-top { display:block !important; }
+#freshcart-toolbar .fc-search-shell {
+  display:flex;
+  align-items:center;
+  gap:13px;
+  min-height:60px;
+  padding:0 19px;
+  border:1px solid #dce5d8;
+  border-radius:16px;
+  background:#fffefa;
+  box-shadow:0 5px 18px rgba(18,59,43,.045);
+  transition:border-color .2s,box-shadow .2s;
+}
+#freshcart-toolbar .fc-search-shell:focus-within {
+  border-color:#78936d;
+  box-shadow:0 0 0 4px rgba(120,147,109,.12);
+}
+#freshcart-toolbar .fc-search-icon { color:#56765d;font:400 27px/1 "DM Sans",sans-serif; }
+#freshcart-toolbar .fc-search {
+  width:100%;min-width:0;min-height:56px;padding:0 !important;
+  border:0 !important;outline:0 !important;border-radius:0 !important;
+  background:transparent !important;box-shadow:none !important;
+  color:#1d2b22 !important;font:500 14px "DM Sans",sans-serif;
+}
+#freshcart-toolbar .fc-search::placeholder { color:#929c90;opacity:1; }
+#freshcart-toolbar .fc-search-hint {
+  flex:0 0 auto;color:#8a9688;font-size:10px;font-weight:700;
+  letter-spacing:.08em;text-transform:uppercase;
+}
+#freshcart-toolbar .fc-toolbar-actions {
+  display:flex;align-items:center;gap:9px;min-width:0;
+}
+#freshcart-toolbar .fc-filter-toggle {
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  flex:0 0 auto;min-height:39px;padding:0 14px;
+  border:1px solid #d8e2d4;border-radius:11px;background:#fffefa;
+  color:#294634;font:700 11px "DM Sans",sans-serif;cursor:pointer;
+  transition:background .18s,border-color .18s,box-shadow .18s;
+}
+#freshcart-toolbar .fc-filter-toggle:hover,
+#freshcart-toolbar .fc-filter-toggle[aria-expanded="true"] {
+  border-color:#9eb49a;background:#eff4eb;
+}
+#freshcart-toolbar .fc-filter-toggle:focus-visible,
+#freshcart-toolbar .fc-clear-filters:focus-visible,
+#freshcart-toolbar .fc-category:focus-visible,
+#freshcart-toolbar .fc-wishlist-action:focus-visible { outline:3px solid rgba(231,173,87,.8);outline-offset:3px; }
+#freshcart-toolbar .fc-filter-count {
+  display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;
+  border-radius:999px;background:#173e2b;color:#fff;font-size:9px;
+}
+#freshcart-toolbar .fc-filter-count[hidden] { display:none !important; }
+#freshcart-toolbar .fc-filter-chevron { color:#7c8c79;font-size:15px;transition:transform .18s; }
+#freshcart-toolbar .fc-filter-toggle[aria-expanded="true"] .fc-filter-chevron { transform:rotate(180deg); }
+#freshcart-toolbar .fc-categories {
+  display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto;
+  overflow-x:auto;padding:2px 1px;scrollbar-width:none;
+}
+#freshcart-toolbar .fc-categories::-webkit-scrollbar { display:none; }
+#freshcart-toolbar .fc-category {
+  flex:0 0 auto;min-height:34px;padding:7px 12px !important;
+  border:1px solid transparent !important;border-radius:999px !important;
+  background:transparent !important;color:#647464 !important;
+  font:700 10px "DM Sans",sans-serif !important;white-space:nowrap;
+  transition:background .18s,color .18s,border-color .18s;
+}
+#freshcart-toolbar .fc-category:hover { background:#f0f4ed !important;color:#244b31 !important; }
+#freshcart-toolbar .fc-category.active,
+#freshcart-toolbar .fc-category.active:hover {
+  border-color:#dce6d8 !important;background:#eaf1e6 !important;color:#244b31 !important;
+}
+#freshcart-toolbar .fc-wishlist-action {
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  flex:0 0 auto;min-height:38px;padding:0 12px;
+  border:1px solid #eadbdb;border-radius:11px;background:#fffafa;
+  color:#8b4c50;font:700 10px "DM Sans",sans-serif;white-space:nowrap;cursor:pointer;
+}
+#freshcart-toolbar .fc-wishlist-action:hover { background:#fbf0ef;border-color:#dfc5c4; }
+#freshcart-toolbar .fc-filter-panel {
+  min-width:0;padding:19px 20px 20px;
+  border:1px solid #dfe7dc;border-radius:16px;
+  background:linear-gradient(135deg,#fffefa,#f6f8f2);
+  box-shadow:0 10px 26px rgba(18,59,43,.055);
+  animation:fcFilterReveal .18s ease-out;
+}
+@keyframes fcFilterReveal {
+  from { opacity:0;transform:translateY(-5px); }
+  to { opacity:1;transform:translateY(0); }
+}
+#freshcart-toolbar .fc-filter-panel-head {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px;
+}
+#freshcart-toolbar .fc-filter-panel-head h3 {
+  margin:0;color:#244330;font:700 15px "DM Sans",sans-serif;letter-spacing:-.01em;
+}
+#freshcart-toolbar .fc-clear-filters {
+  min-height:31px;padding:0 10px;border:1px solid #dce5d8;border-radius:9px;
+  background:#fff;color:#55705a;font:700 10px "DM Sans",sans-serif;cursor:pointer;
+}
+#freshcart-toolbar .fc-clear-filters:hover { background:#edf3e9;border-color:#b9cbb3; }
+#freshcart-toolbar .fc-filter-row {
+  display:grid;grid-template-columns:minmax(150px,.9fr) minmax(220px,1.25fr) minmax(145px,.8fr) minmax(145px,.8fr);
+  align-items:end;gap:13px;
+}
+#freshcart-toolbar .fc-filter-field {
+  display:grid;align-content:start;gap:7px;min-width:0;
+  color:#536657;font:600 11px "DM Sans",sans-serif;
+}
+#freshcart-toolbar .fc-filter-label { color:#526653;font-size:10px;font-weight:800; }
+#freshcart-toolbar .fc-filter-label small { color:#849184;font-size:10px;font-weight:600; }
+#freshcart-toolbar .fc-filter-field select {
+  box-sizing:border-box;width:100%;min-width:0;min-height:42px;padding:0 32px 0 11px;
+  border:1px solid #d8e2d4;border-radius:10px;background-color:#fffefa;
+  color:#294634;font:600 11px "DM Sans",sans-serif;outline:0;
+}
+#freshcart-toolbar .fc-filter-field select:focus-visible,
+#freshcart-toolbar .fc-price-input:focus-within {
+  border-color:#78936d;box-shadow:0 0 0 3px rgba(120,147,109,.13);
+}
+#freshcart-toolbar .fc-price-fields {
+  display:grid;grid-template-columns:minmax(0,1fr) 13px minmax(0,1fr);align-items:center;gap:6px;
+}
+#freshcart-toolbar .fc-price-input {
+  display:flex;align-items:center;gap:7px;min-width:0;min-height:42px;padding:0 9px;
+  border:1px solid #d8e2d4;border-radius:10px;background:#fffefa;
+}
+#freshcart-toolbar .fc-price-input>span:not(.sr-only) { color:#8a9688;font-size:9px;font-weight:700; }
+#freshcart-toolbar .fc-price-input input {
+  width:100%;min-width:0;min-height:38px;padding:0;border:0;outline:0;
+  background:transparent;color:#294634;font:700 12px "DM Sans",sans-serif;appearance:textfield;
+}
+#freshcart-toolbar .fc-price-input input::-webkit-inner-spin-button,
+#freshcart-toolbar .fc-price-input input::-webkit-outer-spin-button { margin:0;appearance:none; }
+#freshcart-toolbar .fc-price-input input::placeholder { color:#a4ada1; }
+#freshcart-toolbar .fc-price-separator { color:#9aa697;text-align:center;font-size:12px; }
+#freshcart-toolbar .fc-results-bar {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px;
+}
+#freshcart-toolbar .fc-result-count { color:#788679 !important;font-size:10px !important;font-weight:600; }
+#freshcart-toolbar :focus-visible { outline-offset:3px; }
+@media (max-width:900px) {
+  #freshcart-toolbar .fc-filter-row { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+@media (max-width:600px) {
+  #freshcart-toolbar { gap:10px !important;margin-bottom:22px !important; }
+  #freshcart-toolbar .fc-search-shell { min-height:54px;padding:0 14px;border-radius:13px; }
+  #freshcart-toolbar .fc-search { min-height:50px;font-size:13px; }
+  #freshcart-toolbar .fc-search-hint { display:none; }
+  #freshcart-toolbar .fc-toolbar-actions { flex-wrap:wrap;gap:6px; }
+  #freshcart-toolbar .fc-filter-toggle { min-height:36px;padding:0 11px; }
+  #freshcart-toolbar .fc-categories { order:3;flex-basis:100%;width:100%; }
+  #freshcart-toolbar .fc-category { min-height:32px;padding:6px 10px !important; }
+  #freshcart-toolbar .fc-wishlist-action { min-height:35px;margin-left:auto; }
+  #freshcart-toolbar .fc-filter-panel { padding:15px 13px;border-radius:13px; }
+  #freshcart-toolbar .fc-filter-panel-head { margin-bottom:12px; }
+  #freshcart-toolbar .fc-filter-row { gap:11px; }
+  #freshcart-toolbar .fc-filter-field select { min-height:40px;font-size:10px; }
+  #freshcart-toolbar .fc-price-fields { gap:4px; }
+  #freshcart-toolbar .fc-price-input { gap:5px;padding:0 7px; }
+}
+@media (max-width:370px) {
+  #freshcart-toolbar .fc-filter-row { grid-template-columns:1fr; }
+  #freshcart-toolbar .fc-price-field { grid-column:auto; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #freshcart-toolbar *,#freshcart-toolbar *::before,#freshcart-toolbar *::after {
+    scroll-behavior:auto !important;transition-duration:.01ms !important;animation-duration:.01ms !important;
+  }
+}

@@ -1,0 +1,74 @@
+.fc-account-v9-open{display:block;width:100%;margin:10px 0;padding:13px 16px;border:1px solid #dce8dc;border-radius:12px;background:linear-gradient(135deg,#f3f8f1,#eaf3e9);color:#245b38;font-family:inherit;font-size:13px;font-weight:700;line-height:1.4;cursor:pointer;transition:transform .2s ease,box-shadow .2s ease}
+.fc-account-v9-open:hover{transform:translateY(-1px);box-shadow:0 8px 22px #183b2512}
+.fc-account-v9{margin-top:14px;padding:clamp(15px,3vw,22px);border:1px solid #e0e9df;border-radius:18px;background:#fff;color:#263b2d;text-align:left;max-height:72vh;overflow:auto;box-shadow:0 18px 45px #173c2410}
+.fc-account-v9[hidden]{display:none!important}
+.fc-v9-heading,.fc-v9-address-heading,.fc-v9-address-top,.fc-v9-form-actions{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.fc-v9-kicker{font-size:9px;letter-spacing:1.6px;color:#6c9872;font-weight:800}
+.fc-account-v9 h3{margin:4px 0 5px;font-size:20px;letter-spacing:-.5px}
+.fc-v9-heading p,.fc-v9-form-heading p{margin:0;color:#7b887d;font-size:11px;line-height:1.5}
+.fc-account-v9 h4{margin:3px 0 0;font-size:15px}
+.fc-v9-close{flex:0 0 auto;width:36px;height:36px;padding:0!important;border:1px solid #e5ece4!important;border-radius:50%!important;background:#fff!important;color:#607566!important;font-size:22px!important}
+.fc-v9-message{margin:14px 0 8px;padding:10px 12px;border-radius:10px;font-size:12px;line-height:1.5;background:#f2f7f0;color:#285b39}
+.fc-v9-message:empty{display:none}
+.fc-v9-message.is-error{background:#fff0ed;color:#a13e2d}
+.fc-v9-message.is-success{background:#f0f7ef;color:#245b38}
+.fc-v9-profile,.fc-v9-address-form{display:grid;gap:11px;margin-top:13px}
+.fc-account-v9 label{display:grid;gap:6px;font-size:11px;font-weight:700;color:#526457}
+.fc-account-v9 input:not([type=checkbox]){width:100%;min-width:0;box-sizing:border-box;padding:11px 12px;border:1px solid #dce5dc;border-radius:10px;background:#fff;color:#24352a;font:inherit;font-size:13px;outline:none;transition:border-color .18s,box-shadow .18s}
+.fc-account-v9 input:focus{border-color:#6c9872;box-shadow:0 0 0 3px #6c98721c}
+.fc-account-v9 input[readonly]{background:#f5f7f5;color:#78847a}
+.fc-account-v9 button{padding:9px 12px;border:1px solid #d8e5d8;border-radius:9px;background:#f4f8f3;color:#285b39;font-size:11px;font-weight:800;cursor:pointer}
+.fc-account-v9 button:disabled{opacity:.55;cursor:wait}
+.fc-v9-profile button,.fc-v9-save-address{min-height:42px;background:#285b39!important;color:#fff!important;border-color:#285b39!important}
+.fc-v9-address-heading{margin:22px 0 11px}
+.fc-v9-count{padding:5px 9px;border-radius:20px;background:#f0f5ef;color:#718174;font-size:10px;font-weight:700}
+.fc-v9-address-list{display:grid;gap:10px}
+.fc-v9-address-card{padding:13px;border:1px solid #e5ece3;border-radius:13px;background:#fcfdfb}
+.fc-v9-address-card.is-default{border-color:#b9d0b9;background:linear-gradient(145deg,#fbfdf9,#f4f9f2)}
+.fc-v9-address-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.fc-v9-address-glyph{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:11px;background:#eaf3e8;color:#2c6840;font-size:19px}
+.fc-v9-address-identity strong,.fc-v9-address-identity small{display:block}
+.fc-v9-address-identity strong{font-size:13px}
+.fc-v9-address-identity small{margin-top:2px;color:#78847a;font-size:10px}
+.fc-v9-default-badge{padding:5px 7px;border-radius:20px;background:#e5f1e2;color:#2d7041;font-size:8px;letter-spacing:1px;font-weight:900}
+.fc-v9-address-details{margin:11px 0 12px 46px;white-space:pre-line;color:#59675d;font-size:11px;line-height:1.7}
+.fc-v9-address-actions{display:flex;flex-wrap:wrap;gap:7px}
+.fc-v9-address-actions button{min-height:34px}
+.fc-v9-address-actions .fc-v9-delete{color:#a13e2d;border-color:#f0d8d3;background:#fff8f6}
+.fc-v9-empty{display:grid;justify-items:center;gap:5px;padding:23px 15px;border:1px dashed #d6e1d5;border-radius:13px;background:#fbfdfb;text-align:center}
+.fc-v9-empty>span{font-size:25px;color:#709476}
+.fc-v9-empty strong{font-size:12px;color:#344c39}
+.fc-v9-empty p{max-width:260px;margin:0;color:#78847a;font-size:11px;line-height:1.5}
+.fc-v9-form-heading{display:flex;align-items:center;gap:10px;margin-bottom:3px}
+.fc-v9-form-icon{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#eaf3e8;color:#2c6840;font-size:19px}
+.fc-v9-fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fc-v9-wide{grid-column:1/-1}
+.fc-v9-default{display:flex!important;align-items:center;gap:8px}
+.fc-v9-default input{width:16px;height:16px;accent-color:#285b39}
+.fc-v9-form-actions{justify-content:flex-start}
+.fc-v9-form-actions button{flex:1}
+@media(max-width:420px){.fc-v9-fields{grid-template-columns:1fr}.fc-v9-wide{grid-column:auto}.fc-account-v9{max-height:68vh}.fc-v9-address-details{margin-left:0}}
+@media(prefers-reduced-motion:reduce){.fc-account-v9-open,.fc-account-v9 input{transition:none}}
+
+/* Temporarily dismiss app navigation while the profile and address manager is open. */
+body.fc-app-shell.fc-address-manager-open .fc-app-bottom-nav{display:none!important}
+
+
+/* Account settings and explicit session controls. */
+.fc-v9-session {
+    display:flex;align-items:center;justify-content:space-between;gap:18px;
+    margin-top:22px;padding:18px;border:1px solid #eadbd4;border-radius:14px;
+    background:linear-gradient(135deg,#fffaf7,#f8f5ef);
+}
+.fc-v9-session h4 {margin:5px 0;color:#263b2d;font-size:15px;}
+.fc-v9-session p {margin:0;max-width:38em;color:#6c756d;font-size:12px;line-height:1.6;}
+.fc-v9-signout {
+    flex:0 0 auto;padding:11px 17px!important;border:1px solid #e5c8bf!important;
+    border-radius:9px!important;background:#fff!important;color:#9a4535!important;
+    font:inherit!important;font-size:12px!important;font-weight:800!important;
+}
+.fc-v9-signout:hover {background:#fff2ee!important;border-color:#d9a99b!important;}
+@media(max-width:520px) {
+    .fc-v9-session {align-items:stretch;flex-direction:column;gap:12px;padding:15px;}
+    .fc-v9-signout {width:100%;}
+}

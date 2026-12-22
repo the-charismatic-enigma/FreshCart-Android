@@ -1,0 +1,113 @@
+/* FreshCart professional navigation — additive milestone layer */
+.navbar {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+}
+.nav-links a {
+    position: relative;
+    transition: color .2s ease;
+}
+.nav-links a[aria-current="location"] {
+    color: #245c38;
+    font-weight: 700;
+}
+.nav-links a[aria-current="location"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -8px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+}
+.fc-mobile-menu-toggle {
+    display: none;
+    width: 44px;
+    height: 44px;
+    padding: 11px;
+    border: 1px solid #dce6da;
+    border-radius: 12px;
+    background: #fffdf8;
+    color: #17432e;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 5px;
+}
+.fc-mobile-menu-toggle span {
+    display: block;
+    width: 19px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+    transition: transform .2s ease, opacity .2s ease;
+}
+.fc-mobile-menu-toggle[aria-expanded="true"] span:first-child {
+    transform: translateY(7px) rotate(45deg);
+}
+.fc-mobile-menu-toggle[aria-expanded="true"] span:nth-child(2) {
+    opacity: 0;
+}
+.fc-mobile-menu-toggle[aria-expanded="true"] span:last-child {
+    transform: translateY(-7px) rotate(-45deg);
+}
+.category-card {
+    cursor: pointer;
+}
+.category-card:focus-visible,
+.nav-links a:focus-visible,
+.fc-mobile-menu-toggle:focus-visible {
+    outline: 3px solid #b88a42;
+    outline-offset: 4px;
+}
+@media (max-width: 700px) {
+    .navbar {
+        position: sticky;
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    .fc-mobile-menu-toggle {
+        display: inline-flex;
+        margin-left: auto;
+        order: 2;
+    }
+    .navbar .nav-actions {
+        order: 3;
+    }
+    .navbar .nav-links {
+        display: none;
+        order: 4;
+        flex: 0 0 100%;
+        width: 100%;
+        padding: 12px 4px 6px;
+        margin: 8px 0 0;
+        border-top: 1px solid rgba(35, 75, 47, .12);
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+    .navbar .nav-links.is-open {
+        display: flex;
+    }
+    .navbar .nav-links a {
+        display: block;
+        padding: 12px 14px;
+        border-radius: 10px;
+    }
+    .navbar .nav-links a[aria-current="location"] {
+        background: #edf4e9;
+    }
+    .navbar .nav-links a[aria-current="location"]::after {
+        display: none;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fc-mobile-menu-toggle span,
+    .nav-links a {
+        transition: none;
+    }
+}

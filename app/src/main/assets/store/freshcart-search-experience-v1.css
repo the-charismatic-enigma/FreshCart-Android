@@ -1,0 +1,22 @@
+/* Task 19 — focused storefront search dialog */
+#fc-search-dialog {width:min(620px,calc(100% - 28px));max-width:620px;max-height:min(82dvh,720px);padding:0;border:1px solid rgba(18,59,43,.14);border-radius:24px;background:#fffefa;color:#1d2b22;box-shadow:0 28px 90px rgba(0,0,0,.28);overflow:hidden}
+#fc-search-dialog::backdrop {background:rgba(7,27,19,.62);backdrop-filter:blur(5px)}
+.fc-search-dialog__inner {padding:clamp(18px,4vw,28px)}
+.fc-search-dialog__top {display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
+.fc-search-dialog__eyebrow {display:block;margin-bottom:7px;color:#71866f;font-size:10px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}
+.fc-search-dialog__title {margin:0;color:#123b2b;font:700 clamp(25px,5vw,34px)/1.1 "Playfair Display",Georgia,serif}
+.fc-search-dialog__close {display:grid;place-items:center;width:40px;height:40px;flex:0 0 40px;border:1px solid #dce6da;border-radius:12px;background:#f7f8f1;color:#123b2b;font-size:23px;cursor:pointer}
+.fc-search-dialog__field {display:flex;align-items:center;gap:10px;padding:0 15px;border:1px solid #cbd9c8;border-radius:15px;background:#fafbf7;transition:border-color .2s,box-shadow .2s}
+.fc-search-dialog__field:focus-within {border-color:#547b59;box-shadow:0 0 0 4px rgba(84,123,89,.13)}
+.fc-search-dialog__field span {color:#547b59;font-size:24px}
+.fc-search-dialog__field input {width:100%;min-width:0;height:56px;border:0;outline:0;background:transparent;color:#1d2b22;font:500 15px "DM Sans",sans-serif}
+.fc-search-dialog__field input:focus-visible {outline:0;box-shadow:none}
+.fc-search-dialog__suggestions {display:flex;flex-wrap:wrap;gap:8px;margin:17px 0 18px}
+.fc-search-dialog__suggestions button {min-height:36px;padding:8px 12px;border:1px solid #d9e3d5;border-radius:999px;background:#f5f7f0;color:#31563c;font-size:12px;font-weight:700;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+.fc-search-dialog__suggestions button:hover {transform:translateY(-1px);border-color:#9eb59a;background:#eaf1e5}
+.fc-search-dialog__status {padding:14px 15px;border-radius:13px;background:#f1f4eb;color:#5b6c5d;font-size:12px;line-height:1.5}
+.fc-search-dialog__status strong {color:#123b2b}
+.fc-search-dialog__footer {display:flex;justify-content:flex-end;margin-top:18px}
+.fc-search-dialog__submit {min-height:44px;padding:0 18px;border:0;border-radius:12px;background:#123b2b;color:#fffefa;font-size:13px;font-weight:800;cursor:pointer}
+@media(max-width:420px){#fc-search-dialog{border-radius:20px}.fc-search-dialog__inner{padding:18px}.fc-search-dialog__field input{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.fc-search-dialog__field,.fc-search-dialog__suggestions button{transition:none}}

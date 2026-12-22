@@ -1,0 +1,118 @@
+/* FreshCart mobile polish — fix accidental text node and unify floating actions. */
+@media (max-width: 700px) {
+  .navbar {
+    row-gap: 8px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .navbar .nav-actions {
+    flex: 1 1 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+
+  .hero {
+    padding: 34px 5% 42px;
+    gap: 24px;
+  }
+
+  .hero h1 {
+    max-width: 11ch;
+    font-size: clamp(40px, 11vw, 53px);
+    line-height: 1.04;
+    letter-spacing: -1.5px;
+  }
+
+  .hero-content > p {
+    font-size: 15px;
+    line-height: 1.7;
+    margin-top: 18px;
+  }
+
+  .hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    margin-top: 24px;
+  }
+
+  .hero-actions .primary-button {
+    width: 100%;
+    min-height: 52px;
+    justify-content: space-between;
+    padding: 13px 20px;
+    border-radius: 999px;
+    font-size: 14px;
+  }
+
+  .hero-actions .text-button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 12px;
+  }
+
+  .hero-note {
+    margin-top: 22px;
+    font-size: 12px;
+  }
+
+  .hero-image {
+    margin: 0;
+    height: clamp(230px, 68vw, 340px);
+  }
+
+  /* One deliberate bottom action dock instead of unrelated corner buttons. */
+  #fc-p3-fab,
+  #fc-orbit-fab {
+    position: fixed;
+    z-index: 9400;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 44vw;
+    max-width: 176px;
+    min-height: 48px;
+    padding: 10px 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 999px;
+    color: #fff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(13, 48, 32, .24);
+  }
+
+  #fc-p3-fab {
+    left: 4vw;
+    right: auto;
+    background: #176b43;
+  }
+
+  #fc-orbit-fab {
+    right: 4vw;
+    left: auto;
+    background: #123f30;
+  }
+}
+
+@media (max-width: 380px) {
+  #fc-p3-fab,
+  #fc-orbit-fab {
+    width: 43vw;
+    min-height: 46px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #fc-p3-fab,
+  #fc-orbit-fab {
+    transition: none !important;
+  }
+}

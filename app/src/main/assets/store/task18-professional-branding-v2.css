@@ -1,0 +1,490 @@
+/* FreshCart Task 18 — Professional Interface & Branding
+   Additive customer-storefront polish. Existing catalogue, cart, customer
+   account, checkout and demo-order behavior remain unchanged. */
+
+:root {
+  --fc-v2-forest: #123b2b;
+  --fc-v2-forest-deep: #0b2b1f;
+  --fc-v2-sage: #dfe8d9;
+  --fc-v2-ivory: #faf8f0;
+  --fc-v2-paper: #fffefa;
+  --fc-v2-citrus: #e7ad57;
+  --fc-v2-ink: #1d2b22;
+  --fc-v2-muted: #68766b;
+  --green: var(--fc-v2-forest);
+  --green-dark: var(--fc-v2-forest-deep);
+  --green-light: var(--fc-v2-sage);
+  --cream: var(--fc-v2-ivory);
+  --orange: var(--fc-v2-citrus);
+  --text: var(--fc-v2-ink);
+  --muted: var(--fc-v2-muted);
+  --white: var(--fc-v2-paper);
+  --border: rgba(18, 59, 43, .12);
+  --shadow: 0 18px 48px rgba(11, 43, 31, .10);
+}
+
+body {
+  background: var(--fc-v2-ivory);
+  color: var(--fc-v2-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+.announcement {
+  min-height: 36px;
+  padding: 9px 16px;
+  background: var(--fc-v2-forest-deep);
+  color: #f7f2e7;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .16em;
+  text-transform: uppercase;
+}
+
+.navbar {
+  min-height: 78px;
+  padding-inline: clamp(18px, 5.5vw, 92px);
+  background: rgba(250, 248, 240, .96);
+  border-bottom: 1px solid rgba(18, 59, 43, .10);
+  box-shadow: 0 8px 26px rgba(11, 43, 31, .045);
+  backdrop-filter: blur(18px);
+}
+
+.logo {
+  gap: 10px;
+  color: var(--fc-v2-forest);
+  font-size: clamp(22px, 2vw, 27px);
+  font-weight: 800;
+  letter-spacing: -.065em;
+}
+
+.logo-icon {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(231, 173, 87, .22);
+  border-radius: 14px;
+  background: var(--fc-v2-forest);
+  color: #f4c879;
+  box-shadow: 0 7px 18px rgba(18, 59, 43, .16);
+  font-size: 0;
+}
+
+.logo-icon svg { display: block; width: 34px; height: 34px; }
+.logo-green { color: #718c62; }
+
+.nav-links a { color: #4e5e52; font-weight: 700; }
+.nav-links a:hover, .nav-links a:focus-visible { color: #a87534; }
+
+.search-button {
+  border-color: rgba(18, 59, 43, .14);
+  background: var(--fc-v2-paper);
+  color: var(--fc-v2-forest);
+}
+
+.cart-button {
+  background: var(--fc-v2-forest);
+  box-shadow: 0 8px 20px rgba(18, 59, 43, .16);
+}
+.cart-button:hover { background: var(--fc-v2-forest-deep); }
+
+.fc-auth-button {
+  min-height: 44px;
+  border: 1px solid rgba(18, 59, 43, .16);
+  border-radius: 999px;
+  background: var(--fc-v2-paper);
+  color: var(--fc-v2-forest);
+  font-weight: 700;
+}
+.fc-auth-button:hover {
+  background: var(--fc-v2-sage);
+  transform: translateY(-1px);
+}
+
+.hero { background-color: var(--fc-v2-forest-deep); }
+.hero h1, .section-heading h2, .story-content h2 { text-wrap: balance; }
+
+.hero-image > img {
+  border: 1px solid rgba(255, 255, 255, .16);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, .22);
+}
+.floating-card {
+  border: 1px solid rgba(255, 255, 255, .72);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, .15);
+}
+
+.primary-button, #checkout-button {
+  background: var(--fc-v2-forest);
+  box-shadow: 0 9px 22px rgba(18, 59, 43, .16);
+}
+.primary-button:hover, #checkout-button:hover { background: var(--fc-v2-forest-deep); }
+
+.category-card {
+  border: 1px solid rgba(18, 59, 43, .10);
+  box-shadow: 0 10px 28px rgba(11, 43, 31, .07);
+}
+
+.products-section .product-card {
+  border: 1px solid rgba(18, 59, 43, .10);
+  border-radius: 20px;
+  background: var(--fc-v2-paper);
+  box-shadow: 0 9px 26px rgba(11, 43, 31, .055);
+  transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
+}
+.products-section .product-card:hover {
+  border-color: rgba(18, 59, 43, .22);
+  box-shadow: 0 18px 38px rgba(11, 43, 31, .11);
+  transform: translateY(-4px);
+}
+.products-section .product-image {
+  background: #f0f3e9;
+  border-radius: 15px;
+}
+.products-section .add-button {
+  background: var(--fc-v2-forest);
+  color: #fffefa;
+}
+.products-section .add-button:hover { background: var(--fc-v2-forest-deep); }
+
+.cart-panel { background: var(--fc-v2-paper); }
+.footer { background: var(--fc-v2-forest-deep); }
+.footer .logo-icon {
+  border-color: rgba(231, 173, 87, .22);
+  background: #174a34;
+}
+.footer .logo-green { color: #d6e6d2 !important; }
+
+@media (max-width: 700px) {
+  .announcement {
+    min-height: 34px;
+    padding-inline: 12px;
+    font-size: 9px;
+    letter-spacing: .11em;
+  }
+  .navbar {
+    padding-inline: 4%;
+    row-gap: 9px;
+  }
+  .navbar .logo { font-size: 22px; }
+  .logo-icon {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+    border-radius: 12px;
+  }
+  .logo-icon svg { width: 31px; height: 31px; }
+  .navbar .nav-actions { gap: 8px; }
+  .fc-auth-button {
+    max-width: 108px;
+    padding-inline: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hero { border-radius: 0; }
+  .products-section .product-card { border-radius: 17px; }
+  .cart-panel { border-radius: 22px 22px 0 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .products-section .product-card, .fc-auth-button { transition: none !important; }
+  .products-section .product-card:hover, .fc-auth-button:hover { transform: none !important; }
+}
+
+
+/* ─────────────────────────────────────────────────────────────
+   FRESHCART PEAK PROFESSIONAL SYSTEM — v2
+   Customer storefront only. All commerce and account logic stays
+   in the existing application layers.
+───────────────────────────────────────────────────────────── */
+:root {
+  --fc-radius-xs: 8px;
+  --fc-radius-sm: 12px;
+  --fc-radius-md: 18px;
+  --fc-radius-lg: 26px;
+  --fc-radius-xl: 34px;
+  --fc-space-1: 4px;
+  --fc-space-2: 8px;
+  --fc-space-3: 12px;
+  --fc-space-4: 16px;
+  --fc-space-5: 20px;
+  --fc-space-6: 24px;
+  --fc-space-8: 32px;
+  --fc-space-10: 40px;
+  --fc-space-12: 48px;
+  --fc-ease-out: cubic-bezier(.2,.75,.25,1);
+  --fc-shadow-card: 0 12px 34px rgba(11,43,31,.075);
+  --fc-shadow-raised: 0 22px 54px rgba(11,43,31,.14);
+  --fc-ring: 0 0 0 3px rgba(198,155,85,.34);
+  color-scheme: light;
+}
+
+html { scroll-padding-top: 92px; }
+body { text-rendering: optimizeLegibility; }
+::selection { background: #dfe8d9; color: #0b2b1f; }
+
+:where(a,button,input,select,textarea,[tabindex]):focus-visible {
+  outline: 3px solid #c69b55;
+  outline-offset: 3px;
+  box-shadow: var(--fc-ring);
+}
+:where(button,a) { -webkit-tap-highlight-color: transparent; }
+button:disabled, [aria-disabled="true"] { cursor: not-allowed; opacity: .58; }
+
+body.fc-app-shell .announcement {
+  min-height: 34px;
+  display: grid;
+  place-items: center;
+  padding: 7px 14px;
+  background: linear-gradient(90deg,#0b2b1f,#174a34 52%,#0b2b1f);
+  color: #f8f4e9;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .13em;
+}
+body.fc-app-shell .navbar {
+  min-height: 74px;
+  border-bottom: 1px solid rgba(18,59,43,.09);
+  box-shadow: 0 6px 28px rgba(11,43,31,.055);
+}
+body.fc-app-shell .logo-icon {
+  border-radius: 14px;
+  background: linear-gradient(145deg,#174a34,#0b2b1f);
+  box-shadow: 0 8px 20px rgba(11,43,31,.18);
+}
+body.fc-app-shell .logo-icon svg { width: 34px; height: 34px; }
+body.fc-app-shell .logo { letter-spacing: -.055em; }
+body.fc-app-shell .logo-green { color: #718c62; }
+
+body.fc-app-shell .hero {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(231,173,87,.16);
+  box-shadow: 0 24px 64px rgba(11,43,31,.16);
+}
+body.fc-app-shell .hero::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 8% 10%,rgba(231,173,87,.13),transparent 42%);
+}
+body.fc-app-shell .hero .eyebrow {
+  color: #e7c98f;
+  letter-spacing: .19em;
+}
+body.fc-app-shell .hero-content > p { color: rgba(250,248,240,.78); }
+body.fc-app-shell .hero-note { color: rgba(250,248,240,.72); }
+body.fc-app-shell .hero-image > img {
+  border-radius: 180px 180px 18px 18px;
+  box-shadow: 0 24px 58px rgba(0,0,0,.22);
+}
+body.fc-app-shell .floating-card {
+  border: 1px solid rgba(18,59,43,.08);
+  border-radius: 16px;
+  box-shadow: var(--fc-shadow-raised);
+}
+
+body.fc-app-shell .benefits {
+  border: 1px solid rgba(18,59,43,.07);
+  border-radius: var(--fc-radius-lg);
+  background: linear-gradient(135deg,#edf2e8,#e4ecdf);
+}
+body.fc-app-shell .section { scroll-margin-top: 96px; }
+body.fc-app-shell .section-heading { align-items: end; }
+body.fc-app-shell .section-heading h2,
+body.fc-app-shell .story-content h2 { letter-spacing: -.035em; }
+body.fc-app-shell .category-card {
+  border-radius: var(--fc-radius-lg);
+  box-shadow: var(--fc-shadow-card);
+}
+body.fc-app-shell .category-card::after {
+  background: linear-gradient(180deg,transparent 35%,rgba(7,31,21,.82));
+}
+body.fc-app-shell .category-card div { left: 24px; bottom: 24px; }
+body.fc-app-shell .category-card h3 { letter-spacing: -.025em; }
+
+body.fc-app-shell .products-section {
+  background: linear-gradient(180deg,#eef2e9 0%,#f7f6ef 100%);
+}
+body.fc-app-shell .fc-toolbar {
+  border: 1px solid rgba(18,59,43,.08);
+  border-radius: var(--fc-radius-lg);
+  box-shadow: 0 8px 24px rgba(11,43,31,.045);
+}
+body.fc-app-shell .fc-search:focus,
+body.fc-app-shell .fc-sort:focus,
+body.fc-app-shell .fc-filter-field input:focus,
+body.fc-app-shell .fc-filter-field select:focus {
+  border-color: #9aaf93;
+  outline: none;
+  box-shadow: var(--fc-ring);
+}
+body.fc-app-shell .fc-category { border-radius: 999px; }
+body.fc-app-shell .product-grid { align-items: stretch; }
+body.fc-app-shell .product-card {
+  border: 1px solid rgba(18,59,43,.09);
+  border-radius: var(--fc-radius-lg);
+  box-shadow: var(--fc-shadow-card);
+}
+body.fc-app-shell .product-image { border-radius: 0; }
+body.fc-app-shell .product-info { padding: 17px 17px 18px; }
+body.fc-app-shell .product-info h3 { letter-spacing: -.018em; }
+body.fc-app-shell .product-price { font-variant-numeric: tabular-nums; }
+body.fc-app-shell .add-button {
+  min-height: 42px;
+  border-radius: var(--fc-radius-sm);
+  transition: background .2s var(--fc-ease-out),transform .2s var(--fc-ease-out),box-shadow .2s var(--fc-ease-out);
+}
+body.fc-app-shell .add-button:active,
+body.fc-app-shell .primary-button:active,
+body.fc-app-shell .cart-button:active { transform: translateY(1px) scale(.985); }
+
+body.fc-app-shell .story-section {
+  border: 1px solid rgba(18,59,43,.07);
+  box-shadow: var(--fc-shadow-card);
+}
+body.fc-app-shell .cart-overlay {
+  background: rgba(6,24,16,.58);
+  backdrop-filter: blur(7px);
+}
+body.fc-app-shell .cart-panel {
+  border: 1px solid rgba(18,59,43,.08);
+  box-shadow: -18px 0 60px rgba(0,0,0,.16);
+}
+body.fc-app-shell .cart-header {
+  border-bottom: 1px solid rgba(18,59,43,.09);
+}
+body.fc-app-shell #checkout-button {
+  min-height: 52px;
+  border-radius: 14px;
+  font-weight: 800;
+}
+body.fc-app-shell .footer {
+  background: radial-gradient(ellipse at 15% 0%,#1a4b36 0%,#0b2b1f 56%);
+}
+body.fc-app-shell .footer-brand-mark {
+  border-color: rgba(231,201,143,.34);
+  color: #f1e6cd;
+}
+body.fc-app-shell .footer-brand-mark__symbol {
+  background: rgba(231,201,143,.14);
+  color: #e7c98f;
+}
+
+/* Consistent customer account and order surfaces. */
+body.fc-app-shell .fc-app-account,
+body.fc-app-shell .fc-customer-orders-v8 {
+  border-radius: var(--fc-radius-lg);
+}
+body.fc-app-shell .fc-app-action,
+body.fc-app-shell .fc-orders-stat,
+body.fc-app-shell .fc-orders-history,
+body.fc-app-shell .fc-orders-empty {
+  border-radius: var(--fc-radius-md);
+}
+body.fc-app-shell .fc-orders-dialog {
+  border: 1px solid rgba(18,59,43,.12);
+  border-radius: var(--fc-radius-lg);
+  box-shadow: 0 28px 90px rgba(0,0,0,.24);
+}
+body.fc-app-shell .fc-orders-dialog::backdrop {
+  background: rgba(6,24,16,.58);
+  backdrop-filter: blur(6px);
+}
+
+/* Motion is functional, short, and disabled for reduced-motion users. */
+@media (hover:hover) and (pointer:fine) {
+  body.fc-app-shell .category-card img { transition: transform .65s var(--fc-ease-out); }
+  body.fc-app-shell .category-card:hover img { transform: scale(1.045); }
+  body.fc-app-shell .product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--fc-shadow-raised);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  body.fc-app-shell .primary-button,
+  body.fc-app-shell .cart-button,
+  body.fc-app-shell .fc-app-action,
+  body.fc-app-shell .fc-orders-dialog,
+  body.fc-app-shell .category-card,
+  body.fc-app-shell .product-card {
+    transition-timing-function: var(--fc-ease-out);
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  html { scroll-behavior: auto !important; }
+  *,*::before,*::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+/* Responsive refinement — preserve the approved one-row mobile header. */
+@media (max-width:760px) {
+  body.fc-app-shell .announcement { display:none; }
+  body.fc-app-shell .navbar {
+    min-height: 62px;
+    height: 62px;
+    padding-inline: 14px;
+  }
+  body.fc-app-shell .logo-icon {
+    width: 31px;
+    height: 31px;
+    flex-basis: 31px;
+  }
+  body.fc-app-shell .logo-icon svg { width: 27px; height: 27px; }
+  body.fc-app-shell .hero {
+    border-radius: 20px;
+    margin: 12px 12px 0;
+  }
+  body.fc-app-shell .hero-image > img { border-radius: 18px; }
+  body.fc-app-shell .benefits {
+    margin-inline: 12px;
+    border-radius: 18px;
+  }
+  body.fc-app-shell .section { padding: 64px 16px; }
+  body.fc-app-shell .section-heading { margin-bottom: 22px; }
+  body.fc-app-shell .category-card { border-radius: 17px; }
+  body.fc-app-shell .product-card { border-radius: 16px; }
+  body.fc-app-shell .fc-toolbar { border-radius: 16px; }
+  body.fc-app-shell .fc-app-account { margin-inline: 12px; }
+  body.fc-app-shell .fc-customer-orders-v8 { margin-inline: 12px; padding: 22px 16px; }
+  body.fc-app-shell .footer { padding-bottom: 98px; }
+}
+@media (max-width:390px) {
+  body.fc-app-shell .hero { margin-inline: 9px; }
+  body.fc-app-shell .hero-content { padding-inline: 17px; }
+  body.fc-app-shell .section { padding-inline: 13px; }
+  body.fc-app-shell .fc-customer-orders-v8 { margin-inline: 9px; padding-inline: 13px; }
+}
+@media (min-width:761px) {
+  body.fc-app-shell .section { padding-inline: clamp(28px,5.5vw,82px); }
+  body.fc-app-shell .hero { padding-inline: clamp(30px,5.5vw,82px); }
+}
+
+
+/* Signature interaction layer: active section context + responsive bag feedback. */
+body.fc-app-shell .nav-links a[aria-current="location"] {
+  color: #9b713b;
+  text-decoration: underline;
+  text-decoration-color: rgba(198,155,85,.72);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 7px;
+}
+body.fc-app-shell #cart-count.fc-count-pop {
+  animation: fc-count-pop .34s cubic-bezier(.2,.8,.25,1);
+}
+@keyframes fc-count-pop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+@media (prefers-reduced-motion:reduce) {
+  body.fc-app-shell #cart-count.fc-count-pop { animation: none !important; }
+}

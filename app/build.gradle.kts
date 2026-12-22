@@ -19,6 +19,23 @@ android {
         manifestPlaceholders["appLabel"] = "FreshCart"
     }
 
+    signingConfigs {
+        create("demoRelease") {
+            val ks = System.getenv("FRESHCART_RELEASE_STORE_FILE")
+            val storePass = System.getenv("FRESHCART_RELEASE_STORE_PASSWORD")
+            val keyPass = System.getenv("FRESHCART_RELEASE_KEY_PASSWORD")
+
+            if (!ks.isNullOrBlank() &&
+                !storePass.isNullOrBlank() &&
+                !keyPass.isNullOrBlank()) {
+                storeFile = file(ks)
+                storePassword = storePass
+                keyAlias = "freshcart-demo-release"
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".recovery2"
@@ -35,9 +52,17 @@ android {
         }
 
         release {
+            if (
+                !System.getenv("FRESHCART_RELEASE_STORE_FILE").isNullOrBlank() &&
+                !System.getenv("FRESHCART_RELEASE_STORE_PASSWORD").isNullOrBlank() &&
+                !System.getenv("FRESHCART_RELEASE_KEY_PASSWORD").isNullOrBlank()
+            ) {
+                signingConfig = signingConfigs.getByName("demoRelease")
+            }
+
             optimization {
                 enable = true
-                packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
+                packageScope = setOf("com.cetechnologies.freshcart.**")
             }
         }
     }

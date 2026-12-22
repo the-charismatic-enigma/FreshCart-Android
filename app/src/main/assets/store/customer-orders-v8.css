@@ -1,0 +1,236 @@
+/* My Orders uses the existing FreshCart storefront palette and typography. */
+#fc-customer-orders-v8{display:none;min-height:65vh;background:var(--cream);padding-top:72px;padding-bottom:88px}
+main.fc-orders-mode>section:not(#fc-customer-orders-v8){display:none!important}main.fc-orders-mode>#fc-customer-orders-v8{display:block!important}
+.fc-orders-heading{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:30px}
+.fc-orders-heading h2{font-family:"Playfair Display",serif;font-size:clamp(36px,5vw,49px);line-height:1.15;color:var(--green-dark);margin:0 0 10px}.fc-orders-heading h2 span{color:#82a66e;font-style:italic}
+.fc-orders-heading p,.fc-orders-toolbar p{color:var(--muted);font-size:13px;line-height:1.7;margin:0}
+.fc-orders-back,.fc-orders-toolbar-actions button{border:1px solid #dce5d9;background:white;color:var(--green);border-radius:28px;padding:12px 19px;font-size:12px;font-weight:700;cursor:pointer;transition:.2s}.fc-orders-back:hover,.fc-orders-toolbar-actions button:hover{background:var(--green);color:white}
+.fc-orders-demo-note{display:flex;gap:12px;align-items:flex-start;padding:15px 18px;margin:0 0 25px;border:1px solid #d9e5d3;border-radius:10px;background:#f0f4eb;color:var(--muted);font-size:11px;line-height:1.7}.fc-orders-demo-note strong{color:var(--green);white-space:nowrap}
+.fc-orders-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-bottom:42px}.fc-orders-stat{padding:21px 23px;background:white;border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow)}.fc-orders-stat span,.fc-orders-stat small{display:block;color:var(--muted);font-size:11px}.fc-orders-stat strong{display:block;font:34px "Playfair Display",serif;color:var(--green);margin:8px 0 3px}.fc-orders-stat small{font-size:9px}
+.fc-orders-toolbar{display:flex;align-items:end;justify-content:space-between;gap:15px;margin-bottom:20px}.fc-orders-toolbar h3{font-size:20px;color:var(--green-dark);margin:0 0 6px}.fc-orders-toolbar-actions{display:flex;align-items:center;gap:13px}.fc-orders-toolbar-actions small{font-size:10px;color:var(--muted)}
+.fc-orders-tools{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:18px}.fc-orders-search{height:44px;max-width:370px;flex:1;display:flex;align-items:center;gap:10px;padding:0 14px;background:white;border:1px solid var(--border);border-radius:7px;color:var(--green)}.fc-orders-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:12px "DM Sans",sans-serif}
+.fc-orders-filters{display:flex;gap:6px;flex-wrap:wrap}.fc-orders-filters button{border:1px solid #dce5d9;background:white;color:var(--muted);padding:9px 12px;border-radius:22px;font:10px "DM Sans",sans-serif;cursor:pointer;white-space:nowrap}.fc-orders-filters button.selected,.fc-orders-filters button:hover{border-color:var(--green);background:var(--green-light);color:var(--green)}
+.fc-orders-message{padding:18px 20px;border-radius:9px;background:white;border:1px solid var(--border);color:var(--muted);font-size:12px;text-align:center;margin-bottom:16px}.fc-orders-message[hidden]{display:none}.fc-orders-list{display:grid;gap:13px}
+.fc-order-card{display:grid;grid-template-columns:1.15fr 1fr auto;gap:18px;align-items:center;padding:20px 22px;background:white;border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 25px #1a372308;transition:.2s}.fc-order-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.fc-order-kicker{font-size:9px;letter-spacing:1.4px;color:var(--muted);font-weight:700}.fc-order-number{display:block;margin:6px 0;color:var(--green);font-size:13px;overflow-wrap:anywhere}.fc-order-date,.fc-order-card-meta>span{display:block;color:var(--muted);font-size:10px;line-height:1.7}.fc-order-total{display:block;color:var(--green);font:22px "Playfair Display",serif;margin-bottom:5px}
+.fc-order-card-action{display:flex;align-items:flex-end;flex-direction:column;gap:9px}.fc-order-status{padding:7px 10px;border-radius:20px;background:#edf5e9;color:#347445;font-size:9px;font-weight:700;white-space:nowrap}.fc-order-status.delivered{background:#edf5e9;color:#347445}.fc-order-status.cancelled{background:#fceeee;color:#a53d3d}.fc-order-view{border:0;background:none;color:var(--green);font:700 10px "DM Sans",sans-serif;cursor:pointer}.fc-order-view:hover{text-decoration:underline}
+.fc-orders-empty{padding:44px 18px;text-align:center;border:1px dashed #cddbc7;border-radius:12px;background:#fff}.fc-orders-empty[hidden]{display:none}.fc-orders-empty>div{font-size:32px;color:#82a66e}.fc-orders-empty h3{font:24px "Playfair Display",serif;color:var(--green-dark);margin:10px 0 7px}.fc-orders-empty p{font-size:12px;color:var(--muted);margin:0 0 18px}
+.fc-orders-dialog{width:min(620px,92vw);max-height:86vh;overflow:auto;background:var(--cream);color:var(--text);border:1px solid #d5e1d0;border-radius:13px;padding:24px;box-shadow:0 25px 80px #0004}.fc-orders-dialog::backdrop{background:#10251bcc;backdrop-filter:blur(3px)}.fc-orders-dialog-head{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:17px;margin-bottom:18px}.fc-orders-dialog-head h2{font:600 25px "Playfair Display",serif;color:var(--green-dark);margin:0}.fc-orders-dialog-head button{width:36px;height:36px;border-radius:50%;background:white;color:var(--green);font-size:23px;cursor:pointer}
+.fc-order-detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fc-order-detail-grid>div{padding:13px;background:white;border:1px solid var(--border);border-radius:8px}.fc-order-detail-grid small{display:block;color:var(--muted);font-size:8px;letter-spacing:1px;margin-bottom:7px}.fc-order-detail-grid strong,.fc-order-detail-grid p{font-size:11px;line-height:1.6;margin:0;color:var(--text)}
+.fc-order-tracking{margin-top:18px;padding:17px;border:1px solid var(--border);border-radius:9px;background:white}.fc-order-tracking h3{font:19px "Playfair Display",serif;margin:0 0 14px;color:var(--green-dark)}.fc-order-tracking-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.fc-order-tracking-head h3{margin:0}.fc-order-tracking-head>span{font-size:8px;letter-spacing:1.2px;color:#78976c;font-weight:700}
+.fc-order-timeline{list-style:none;padding:8px 0 0;margin:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}.fc-order-step{position:relative;min-width:0;text-align:center;color:var(--muted)}.fc-order-step:not(:last-child):after{content:"";position:absolute;left:calc(50% + 16px);right:calc(-50% + 16px);top:12px;height:2px;background:#e3e9df}.fc-order-step.complete:not(:last-child):after{background:#82a66e}.fc-order-dot{position:relative;z-index:1;width:26px;height:26px;margin:0 auto 8px;display:grid;place-items:center;border:1px solid #d5dfd0;border-radius:50%;background:#f5f7f2;font-size:10px}.fc-order-step.complete .fc-order-dot{background:#edf5e9;border-color:#82a66e;color:var(--green)}.fc-order-step.current .fc-order-dot{background:var(--green);border-color:var(--green);color:white;box-shadow:0 0 0 4px #174b3512}.fc-order-step strong{display:block;font-size:9px;line-height:1.4;color:var(--text)}.fc-order-step small{display:block;margin-top:4px;font-size:8px;line-height:1.4;color:var(--muted)}.fc-order-step.upcoming{opacity:.58}
+.fc-order-footnote,.fc-order-detail-muted{margin:13px 0 0;color:var(--muted);font-size:9px;line-height:1.6}.fc-order-cancelled{display:grid;gap:5px;padding:13px;border:1px solid #f0d5d1;border-radius:8px;background:#fff8f7}.fc-order-cancelled strong{color:#a53d3d;font-size:12px}.fc-order-cancelled span{color:var(--muted);font-size:10px}.fc-order-detail-items{margin-top:17px}.fc-order-detail-items h3{font:19px "Playfair Display",serif;color:var(--green-dark)}.fc-order-detail-line{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:11px}.fc-order-detail-line strong{color:var(--green)}
+.fc-orders-dialog-actions{display:flex;justify-content:flex-end;gap:9px;margin-top:20px}.fc-orders-outline{display:inline-flex;align-items:center;justify-content:center;padding:11px 16px;border:1px solid var(--green);border-radius:5px;background:transparent;color:var(--green);font:700 10px "DM Sans",sans-serif;cursor:pointer}
+@media(max-width:760px){#fc-customer-orders-v8{padding:54px 5%}.fc-orders-heading{align-items:flex-start;flex-direction:column}.fc-orders-summary{gap:9px}.fc-orders-stat{padding:14px}.fc-orders-stat strong{font-size:25px}.fc-orders-stat span{font-size:10px}.fc-orders-toolbar{align-items:flex-start;flex-direction:column}.fc-orders-toolbar-actions{width:100%;justify-content:space-between}.fc-orders-tools{align-items:stretch;flex-direction:column}.fc-orders-search{max-width:none}.fc-orders-filters{overflow:auto;flex-wrap:nowrap;padding-bottom:4px}.fc-order-card{grid-template-columns:1fr auto;padding:16px;gap:10px}.fc-order-card-meta{grid-column:1/-1;grid-row:2}.fc-order-card-action{grid-column:2;grid-row:1/3}.fc-order-total{font-size:19px}.fc-order-detail-grid{grid-template-columns:1fr}.fc-order-tracking-head{align-items:flex-start;flex-direction:column;gap:5px}}
+@media(max-width:520px){.fc-orders-demo-note{display:grid;gap:4px}.fc-order-timeline{grid-template-columns:1fr;gap:0;padding-top:13px}.fc-order-step{display:grid;grid-template-columns:27px 1fr;gap:10px;text-align:left;align-items:start;padding-bottom:13px}.fc-order-dot{margin:0}.fc-order-step:not(:last-child):after{left:12px;right:auto;top:27px;bottom:-1px;width:2px;height:auto}.fc-order-step strong{font-size:10px}.fc-order-step small{font-size:9px;margin-top:2px}}
+@media print{body *{visibility:hidden!important}.fc-orders-dialog,.fc-orders-dialog *{visibility:visible!important}.fc-orders-dialog{position:absolute;inset:0;width:100%;max-height:none;box-shadow:none}}
+/* Confirmation feedback stays inside the FreshCart customer storefront. */
+.fc-orders-confirmation{margin:0 0 22px;padding:16px 20px;border:1px solid #cfe0c8;border-radius:10px;background:#f0f5ec;color:var(--green-dark);font:600 13px/1.6 "DM Sans",sans-serif}
+
+
+/* Order progress: horizontal milestones on desktop, vertical timeline on phones. */
+@media(min-width:521px){
+  .fc-order-timeline{
+    grid-template-columns:repeat(5,minmax(0,1fr));
+    align-items:start;
+    gap:8px;
+    padding:14px 2px 0;
+  }
+  .fc-order-step{
+    display:flex;
+    min-width:0;
+    flex-direction:column;
+    align-items:center;
+    text-align:center;
+  }
+  .fc-order-step:not(:last-child):after{
+    left:calc(50% + 17px);
+    right:calc(-50% + 17px);
+    top:13px;
+    height:2px;
+    width:auto;
+    bottom:auto;
+  }
+  .fc-order-dot{
+    flex:0 0 28px;
+    width:28px;
+    height:28px;
+    margin:0 auto 9px;
+  }
+  .fc-order-step>div{width:100%}
+  .fc-order-step strong{font-size:10px;line-height:1.35;min-height:2.7em}
+  .fc-order-step small{font-size:8px;line-height:1.35}
+}
+@media(max-width:520px){
+  .fc-order-timeline{
+    grid-template-columns:minmax(0,1fr);
+    gap:0;
+    padding:12px 0 0;
+  }
+  .fc-order-step{
+    display:grid;
+    grid-template-columns:28px minmax(0,1fr);
+    align-items:start;
+    gap:11px;
+    padding:0 0 16px;
+    text-align:left;
+  }
+  .fc-order-step:not(:last-child):after{
+    left:13px;
+    right:auto;
+    top:29px;
+    bottom:-1px;
+    width:2px;
+    height:auto;
+  }
+  .fc-order-dot{width:28px;height:28px;margin:0}
+  .fc-order-step strong{font-size:11px;line-height:1.4;min-height:0}
+  .fc-order-step small{font-size:9px;margin-top:3px}
+}
+
+
+/* Mobile My Orders summary: four independent, readable metric cards. */
+#fc-customer-orders-v8,
+#fc-customer-orders-v8 * { box-sizing: border-box; }
+#fc-customer-orders-v8 { width: 100%; min-width: 0; overflow-x: clip; }
+#fc-customer-orders-v8 .fc-orders-heading,
+#fc-customer-orders-v8 .fc-orders-demo-note,
+#fc-customer-orders-v8 .fc-orders-summary,
+#fc-customer-orders-v8 .fc-orders-history { min-width: 0; max-width: 100%; }
+#fc-customer-orders-v8 .fc-orders-demo-note { flex-wrap: wrap; }
+#fc-customer-orders-v8 .fc-orders-demo-note span { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+#fc-customer-orders-v8 .fc-orders-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+#fc-customer-orders-v8 .fc-orders-stat {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#fc-customer-orders-v8 .fc-orders-stat span,
+#fc-customer-orders-v8 .fc-orders-stat small {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+#fc-customer-orders-v8 .fc-orders-stat strong {
+  font-size: clamp(25px, 3vw, 34px);
+  line-height: 1.15;
+}
+#fc-customer-orders-v8 .fc-orders-toolbar,
+#fc-customer-orders-v8 .fc-orders-toolbar-actions,
+#fc-customer-orders-v8 .fc-orders-tools { min-width: 0; }
+#fc-customer-orders-v8 .fc-orders-toolbar-actions small { overflow-wrap: anywhere; }
+#fc-customer-orders-v8 .fc-orders-filters { min-width: 0; max-width: 100%; }
+#fc-customer-orders-v8 .fc-orders-search { min-width: 0; }
+#fc-customer-orders-v8 .fc-order-card { min-width: 0; }
+#fc-customer-orders-v8 .fc-order-card-main,
+#fc-customer-orders-v8 .fc-order-card-meta { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  #fc-customer-orders-v8 .fc-orders-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 32px;
+  }
+  #fc-customer-orders-v8 .fc-orders-stat {
+    padding: 16px;
+    border-radius: 12px;
+  }
+  #fc-customer-orders-v8 .fc-orders-stat span { font-size: 11px; }
+  #fc-customer-orders-v8 .fc-orders-stat strong {
+    margin: 8px 0 4px;
+    font-size: 29px;
+  }
+  #fc-customer-orders-v8 .fc-orders-stat small { font-size: 10px; }
+  #fc-customer-orders-v8 .fc-orders-toolbar { width: 100%; }
+  #fc-customer-orders-v8 .fc-orders-toolbar-actions { gap: 10px; }
+}
+@media (max-width: 360px) {
+  #fc-customer-orders-v8 { padding-left: 16px; padding-right: 16px; }
+  #fc-customer-orders-v8 .fc-orders-summary { gap: 9px; }
+  #fc-customer-orders-v8 .fc-orders-stat { padding: 13px 12px; }
+  #fc-customer-orders-v8 .fc-orders-stat span { font-size: 10px; }
+  #fc-customer-orders-v8 .fc-orders-stat strong { font-size: 25px; }
+  #fc-customer-orders-v8 .fc-orders-stat small { font-size: 9px; }
+}
+
+
+/* Premium vertical order overview — replaces the cramped metric grid. */
+#fc-customer-orders-v8 { overflow-x: clip; }
+#fc-customer-orders-v8 .fc-orders-summary-heading {
+  display:flex; flex-direction:column; gap:6px; margin:0 0 15px;
+}
+#fc-customer-orders-v8 .fc-orders-summary-heading span {
+  color:var(--green); font:700 9px/1.4 "DM Sans",sans-serif;
+  letter-spacing:2px; text-transform:uppercase;
+}
+#fc-customer-orders-v8 .fc-orders-summary-heading p {
+  margin:0; color:var(--muted); font:12px/1.65 "DM Sans",sans-serif;
+}
+#fc-customer-orders-v8 .fc-orders-summary {
+  display:flex !important; flex-direction:column; align-items:stretch;
+  gap:11px; width:100%; margin:0 0 46px;
+}
+#fc-customer-orders-v8 .fc-orders-stat {
+  position:relative; display:grid; grid-template-columns:minmax(0,1fr) auto;
+  grid-template-rows:auto auto; align-items:center; column-gap:22px;
+  width:100%; min-width:0; min-height:104px; padding:21px 26px;
+  overflow:hidden; background:linear-gradient(110deg,#fff 0%,#fff 72%,#f7f8f2 100%);
+  border:1px solid #e3e8df; border-left:3px solid #78976c;
+  border-radius:12px; box-shadow:0 8px 24px rgba(25,55,38,.045);
+  transition:border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+#fc-customer-orders-v8 .fc-orders-stat:hover {
+  border-color:#cbd8c5; border-left-color:var(--green);
+  box-shadow:0 12px 28px rgba(25,55,38,.075); transform:translateY(-1px);
+}
+#fc-customer-orders-v8 .fc-orders-stat span {
+  grid-column:1; grid-row:1; display:block; min-width:0;
+  color:var(--green-dark); font:600 14px/1.4 "DM Sans",sans-serif;
+  letter-spacing:.1px; text-transform:none; overflow-wrap:anywhere;
+}
+#fc-customer-orders-v8 .fc-orders-stat small {
+  grid-column:1; grid-row:2; display:block; min-width:0; margin-top:5px;
+  color:var(--muted); font:11px/1.55 "DM Sans",sans-serif;
+  overflow-wrap:anywhere;
+}
+#fc-customer-orders-v8 .fc-orders-stat strong {
+  grid-column:2; grid-row:1 / span 2; display:block; min-width:54px;
+  margin:0; color:var(--green); text-align:right;
+  font:500 38px/1 "Playfair Display",serif; font-variant-numeric:tabular-nums;
+}
+#fc-customer-orders-v8 .fc-orders-history { padding-top:2px; }
+#fc-customer-orders-v8 .fc-orders-toolbar { margin-bottom:22px; }
+#fc-customer-orders-v8 .fc-orders-toolbar h3 {
+  font:600 25px/1.25 "Playfair Display",serif; letter-spacing:-.2px;
+}
+#fc-customer-orders-v8 .fc-orders-tools { align-items:center; }
+#fc-customer-orders-v8 .fc-orders-search { min-width:0; }
+#fc-customer-orders-v8 .fc-orders-filters { min-width:0; }
+#fc-customer-orders-v8 .fc-order-card { min-width:0; }
+@media(max-width:760px) {
+  #fc-customer-orders-v8 { padding:48px 5% 76px; }
+  #fc-customer-orders-v8 .fc-orders-heading { gap:18px; margin-bottom:25px; }
+  #fc-customer-orders-v8 .fc-orders-heading h2 { font-size:40px; }
+  #fc-customer-orders-v8 .fc-orders-demo-note { padding:15px 16px; margin-bottom:28px; }
+  #fc-customer-orders-v8 .fc-orders-summary { gap:10px; margin-bottom:40px; }
+  #fc-customer-orders-v8 .fc-orders-stat { min-height:94px; padding:19px 20px; column-gap:14px; }
+  #fc-customer-orders-v8 .fc-orders-stat span { font-size:13px; }
+  #fc-customer-orders-v8 .fc-orders-stat small { font-size:10px; }
+  #fc-customer-orders-v8 .fc-orders-stat strong { min-width:48px; font-size:34px; }
+  #fc-customer-orders-v8 .fc-orders-toolbar { gap:13px; }
+  #fc-customer-orders-v8 .fc-orders-toolbar h3 { font-size:23px; }
+  #fc-customer-orders-v8 .fc-orders-tools { gap:12px; }
+  #fc-customer-orders-v8 .fc-orders-filters { display:flex; flex-wrap:wrap; gap:7px; overflow:visible; }
+  #fc-customer-orders-v8 .fc-orders-filters button { padding:9px 13px; }
+}
+@media(max-width:380px) {
+  #fc-customer-orders-v8 { padding-left:16px; padding-right:16px; }
+  #fc-customer-orders-v8 .fc-orders-stat { min-height:88px; padding:17px 16px; }
+  #fc-customer-orders-v8 .fc-orders-stat span { font-size:12px; }
+  #fc-customer-orders-v8 .fc-orders-stat small { font-size:9px; }
+  #fc-customer-orders-v8 .fc-orders-stat strong { font-size:31px; }
+}

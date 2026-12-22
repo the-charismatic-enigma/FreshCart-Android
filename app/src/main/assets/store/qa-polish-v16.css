@@ -1,0 +1,26 @@
+/* Task 16 QA polish — improve small-text contrast without changing the storefront palette. */
+
+/* The original muted tone was too light for normal-sized body copy on cream. */
+:root { --muted: #59665b; }
+
+/* Small eyebrow labels need at least 4.5:1 contrast on the cream sections. */
+.categories-section .eyebrow,
+.products-section .eyebrow,
+.story-content .eyebrow,
+.fc-customer-orders-v8 .eyebrow { color: #526a48 !important; }
+
+/* Story copy uses a separate visual token, so tune it explicitly as well. */
+.story-content p { color: #59665b !important; }
+
+/* Keep the wordmark readable on both the light header and dark footer. */
+.navbar .logo-green { color: #526a48 !important; }
+.footer .logo-green { color: #d6e6d2 !important; }
+
+.section-heading h2 span,
+.story-content h2 span { color: #526a48 !important; }
+
+.fc-result-count { color: #596a50 !important; }
+
+.products-section .product-info p { color: #58685b !important; }
+
+.product-caption { color: #596a50 !important; }

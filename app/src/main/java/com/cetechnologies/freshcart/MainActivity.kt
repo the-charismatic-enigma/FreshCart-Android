@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var retryButton: Button
     private var mainFrameFailed = false
     private var isQaTestMode = false
+    @Volatile private var bridgeEnabled = false
     private var startupProbeId = 0L
     private val startupHandler = Handler(Looper.getMainLooper())
     private val startupRetry = Runnable {
@@ -46,6 +47,33 @@ class MainActivity : AppCompatActivity() {
             mainFrameFailed = false
             webView.loadUrl(HOME_URL)
         }
+    }
+
+    // One deadline per load attempt cycle, so a hung request cannot spin forever.
+    private var loadDeadlinePending = false
+    private var loadTimedOut = false
+    private var assetFailed = false
+    private val loadDeadline = Runnable {
+        loadDeadlinePending = false
+        if (!isFinishing && this::webView.isInitialized) {
+            loadTimedOut = true
+            dlog("deadline reached")
+            startupProbeId += 1
+            startupHandler.removeCallbacks(startupRetry)
+            webView.stopLoading()
+            showConnectionError()
+        }
+    }
+
+    private fun armLoadDeadline() {
+        if (isQaTestMode || loadDeadlinePending) return
+        loadDeadlinePending = true
+        startupHandler.postDelayed(loadDeadline, 45_000L)
+    }
+
+    private fun disarmLoadDeadline() {
+        loadDeadlinePending = false
+        startupHandler.removeCallbacks(loadDeadline)
     }
 
     inner class Bridge {
@@ -74,9 +102,11 @@ class MainActivity : AppCompatActivity() {
         fun onStartupCheck(result: String, probeId: Long) {
             runOnUiThread {
                 if (probeId != startupProbeId || isFinishing) return@runOnUiThread
-                if (result == "READY") {
+                dlog("probe $result")
+                if (result == "READY" && !assetFailed) {
                     mainFrameFailed = false
                     startupHandler.removeCallbacks(startupRetry)
+                    disarmLoadDeadline()
                     hideStatusPanel()
                 } else {
                     mainFrameFailed = true
@@ -91,6 +121,9 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         isQaTestMode = intent.getBooleanExtra(EXTRA_QA_TEST_MODE, false)
+        // The fc_bridge extra lets a debug build run the same test with the bridge off.
+        val debuggable = (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        bridgeEnabled = !isQaTestMode && debuggable && intent.getBooleanExtra("fc_bridge", false)
         window.statusBarColor = Color.rgb(16, 37, 27)
         window.navigationBarColor = Color.rgb(16, 37, 27)
 
@@ -119,6 +152,9 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener {
                 mainFrameFailed = false
                 showLoading()
+                loadTimedOut = false
+                disarmLoadDeadline()
+                armLoadDeadline()
                 webView.loadUrl(HOME_URL)
             }
         }
@@ -152,17 +188,97 @@ class MainActivity : AppCompatActivity() {
             settings.loadsImagesAutomatically = true
             settings.cacheMode = WebSettings.LOAD_NO_CACHE
             addJavascriptInterface(Bridge(), "FreshCartNative")
-            webChromeClient = WebChromeClient()
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: android.webkit.ConsoleMessage): Boolean {
+                    dlog("console ${message.messageLevel()} ${message.lineNumber()} ${message.message()}")
+                    return super.onConsoleMessage(message)
+                }
+            }
             webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): android.webkit.WebResourceResponse? {
+                    dlog("request ${request?.url?.host}${request?.url?.path}")
+                    if (!isQaTestMode && request != null) {
+                        StoreAssets.open(assets, request)?.let { return it }
+                    }
+                    if (bridgeEnabled && request != null) {
+                        AssetBridge.fetch(request) { dlog(it) }?.let { return it }
+                    }
+                    return super.shouldInterceptRequest(view, request)
+                }
+
+                override fun onReceivedSslError(
+                    view: WebView?,
+                    handler: android.webkit.SslErrorHandler?,
+                    error: android.net.http.SslError?
+                ) {
+                    dlog("ssl error ${error?.primaryError}")
+                    super.onReceivedSslError(view, handler, error)
+                }
+
                 override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
+                    dlog("page started")
                     mainFrameFailed = false
+                    loadTimedOut = false
                     showLoading()
+                    assetFailed = false
+                    armLoadDeadline()
+
+                    // Independent readiness fallback: WebView may load the store
+                    // without delivering onPageFinished promptly.
+                    startupProbeId += 1
+                    val fallbackProbeId = startupProbeId
+                    startupHandler.postDelayed({
+                        if (!isFinishing && fallbackProbeId == startupProbeId) {
+                            dlog("startup fallback probe")
+                            view?.evaluateJavascript(
+                                """(function(id) {
+                                    var finished = false;
+                                    var attempts = 0;
+                                    function finish(result) {
+                                        if (finished) return;
+                                        finished = true;
+                                        clearTimeout(timer);
+                                        if (window.FreshCartNative) {
+                                            window.FreshCartNative.onStartupCheck(result, id);
+                                        }
+                                    }
+                                    var timer = setTimeout(function() {
+                                        finish('WAIT');
+                                    }, 15000);
+                                    function check() {
+                                        if (finished) return;
+                                        var body = (document.body && document.body.innerText || '').toLowerCase();
+                                        if (/freshcart is opening/.test(body)) {
+                                            finish('READY');
+                                            return;
+                                        }
+                                        if (typeof addToCart === 'function' &&
+                                            document.querySelector('#product-grid .product-card')) {
+                                            finish('READY');
+                                            return;
+                                        }
+                                        if (++attempts >= 60) {
+                                            finish('WAIT');
+                                            return;
+                                        }
+                                        setTimeout(check, 250);
+                                    }
+                                    check();
+                                })($fallbackProbeId);""",
+                                null
+                            )
+                        }
+                    }, 2000L)
                 }
 
                 override fun onPageFinished(view: WebView?, url: String?) {
                     super.onPageFinished(view, url)
-                    if (isQaTestMode) return
+                    dlog("page finished")
+                    if (isQaTestMode || loadTimedOut) return
                     startupProbeId += 1
                     val probeId = startupProbeId
                     view?.evaluateJavascript(
@@ -182,28 +298,39 @@ class MainActivity : AppCompatActivity() {
                                     return;
                                 }
                                 var finished = false;
-                                var timer = setTimeout(function() {
-                                    if (!finished) {
-                                        finished = true;
-                                        window.FreshCartNative.onStartupCheck('WAIT', id);
-                                    }
-                                }, 8000);
+                                var attempts = 0;
                                 function finish(result) {
                                     if (finished) return;
                                     finished = true;
                                     clearTimeout(timer);
                                     window.FreshCartNative.onStartupCheck(result, id);
                                 }
-                                fetch('/api/health?__ce_startup_probe=' + Date.now(), {cache:'no-store'})
-                                    .then(function(response) {
-                                        if (!response.ok) return null;
-                                        return response.json().catch(function(){ return null; });
-                                    })
-                                    .then(function(data) {
-                                        var ready = !!data && data.success === true && data.service === 'FreshCart API';
-                                        finish(ready ? 'READY' : 'WAIT');
-                                    })
-                                    .catch(function(){ finish('WAIT'); });
+                                var timer = setTimeout(function() {
+                                    finish('WAIT');
+                                }, 15000);
+
+                                function checkStoreReady() {
+                                    if (finished) return;
+
+                                    var hasCart = typeof addToCart === 'function';
+                                    var hasProducts = !!document.querySelector(
+                                        '#product-grid .product-card'
+                                    );
+
+                                    if (hasCart && hasProducts) {
+                                        finish('READY');
+                                        return;
+                                    }
+
+                                    if (++attempts >= 60) {
+                                        finish('WAIT');
+                                        return;
+                                    }
+
+                                    setTimeout(checkStoreReady, 250);
+                                }
+
+                                checkStoreReady();
                             } catch (e) {
                                 window.FreshCartNative.onStartupCheck('WAIT', id);
                             }
@@ -256,6 +383,10 @@ class MainActivity : AppCompatActivity() {
                     error: WebResourceError?
                 ) {
                     super.onReceivedError(view, request, error)
+                    dlog("error ${error?.errorCode} ${error?.description} ${request?.url?.host}${request?.url?.path}")
+                    if (StoreReadiness.isCritical(request?.url?.host, request?.url?.path)) {
+                        assetFailed = true
+                    }
                     if (request?.isForMainFrame == true) {
                         mainFrameFailed = true
                         showConnectionError()
@@ -268,6 +399,10 @@ class MainActivity : AppCompatActivity() {
                     errorResponse: android.webkit.WebResourceResponse?
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
+                    dlog("http ${errorResponse?.statusCode} ${request?.url?.path}")
+                    if (StoreReadiness.isCritical(request?.url?.host, request?.url?.path)) {
+                        assetFailed = true
+                    }
                     val isGatewayWaitPage = request?.url?.host == "freshcart-gateway.vidhukrishna3615.workers.dev" &&
                         errorResponse?.statusCode == 503
                     if (request?.isForMainFrame == true &&
@@ -281,7 +416,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val root = FrameLayout(this).apply {
-            setBackgroundColor(Color.rgb(247, 247, 237))
+            setBackgroundColor(Color.rgb(16, 37, 27))
             addView(webView, FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
                 FrameLayout.LayoutParams.MATCH_PARENT
@@ -292,6 +427,21 @@ class MainActivity : AppCompatActivity() {
             ))
         }
         setContentView(root)
+        // Android 15+ draws edge to edge: keep content clear of system bars and keyboard.
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(
+                androidx.core.view.WindowInsetsCompat.Type.systemBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout() or
+                androidx.core.view.WindowInsetsCompat.Type.ime()
+            )
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
+        if (diag) {
+            dlog("activity created ${System.identityHashCode(this)}")
+            nativeProbe()
+            startupHandler.postDelayed({ if (!isDestroyed) snapshot() }, 30_000L)
+        }
 
         // Handle in-page drawers/dialogs before WebView history. The shopping bag
         // is a JavaScript overlay, not a browser-history entry; without this check
@@ -351,9 +501,51 @@ class MainActivity : AppCompatActivity() {
         // Instrumentation tests use a local WebView document so legacy Android WebView
         // providers are not held idle by live network requests or startup retries.
         if (!isQaTestMode) {
+            armLoadDeadline()
             webView.loadUrl(HOME_URL)
             requestNotificationPermissionIfNeeded()
         }
+    }
+
+    private val diag: Boolean
+        get() = !isQaTestMode &&
+            (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    private fun dlog(message: String) {
+        if (diag) android.util.Log.i("FCDIAG", message)
+    }
+
+    // Same URLs, outside WebView: separates a device network fault from a WebView fault.
+    private fun nativeProbe() {
+        Thread {
+            try {
+                val host = java.net.URL(HOME_URL).host
+                dlog("dns " + java.net.InetAddress.getAllByName(host).joinToString { it.hostAddress ?: "?" })
+            } catch (e: Exception) {
+                dlog("dns FAIL $e")
+            }
+            for (path in listOf("/api/health", "/style.css", "/script.js", "/orbit-v10.js")) {
+                val start = android.os.SystemClock.elapsedRealtime()
+                try {
+                    val c = java.net.URL(HOME_URL + path).openConnection() as java.net.HttpURLConnection
+                    c.connectTimeout = 15000
+                    c.readTimeout = 15000
+                    val code = c.responseCode
+                    val size = c.inputStream.use { it.readBytes().size }
+                    dlog("native $path $code ${size}B ${android.os.SystemClock.elapsedRealtime() - start}ms")
+                } catch (e: Exception) {
+                    dlog("native $path FAIL ${android.os.SystemClock.elapsedRealtime() - start}ms $e")
+                }
+            }
+        }.start()
+    }
+
+    private fun snapshot() {
+        webView.evaluateJavascript(
+            "(function(){return document.readyState+' | '+performance.getEntriesByType('resource')" +
+                ".map(function(e){return e.name.split('?')[0].split('/').pop()+':'+Math.round(e.duration)})" +
+                ".join(' ')})()"
+        ) { result -> result.chunked(3000).forEach { dlog("snapshot $it") } }
     }
 
     private fun requestNotificationPermissionIfNeeded() {
